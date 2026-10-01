@@ -1,0 +1,45 @@
+{
+  "name": "cage",
+  "version": "1.0.0",
+  "description": "Sandboxed code-execution and judging engine with a provable, measurable security model",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "cage": "bin/cage.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx src/main.ts",
+    "worker": "tsx src/workerMain.ts",
+    "cage": "tsx src/cli/index.ts",
+    "migrate": "tsx src/cli/index.ts migrate",
+    "images": "tsx scripts/buildImages.ts",
+    "test": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:all": "vitest run",
+    "bench": "tsx scripts/bench.ts",
+    "chaos": "tsx scripts/chaos.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src scripts tests",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}
