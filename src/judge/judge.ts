@@ -115,6 +115,8 @@ export async function judge(
     memoryMb: startMb,
     ...(opts.hardening ? { hardening: opts.hardening } : {}),
     taskId: opts.taskId,
+    // Expiry label for the janitor: worst case is every test hitting the wall limit 3 times.
+    lifetimeS: Math.ceil(120 + COMPILE_LIMITS.wallMs / 1000 + problem.testcases.length * 3 * wallLimitSeconds(cpuLimitMs)),
   });
   outcome.meta.warmStart = c.warm;
   let checker: Container | null = null;
