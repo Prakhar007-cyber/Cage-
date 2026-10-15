@@ -6,7 +6,7 @@ import { computeCalibration, cpuKillSeconds, isBorderline, median } from '../../
 import type { RunResult } from '../../src/sandbox/protocol';
 
 const run = (o: Partial<RunResult>): RunResult => ({
-  id: '1', exitCode: 0, signal: null, cpuMs: 100, wallMs: 120, memoryKb: 1000, oomKilled: false,
+  id: '1', exitCode: 0, signal: null, cpuMs: 100, wallMs: 120, memoryKb: 1000, cgroupCpuMs: 105, oomKilled: false,
   outputExceeded: false, wallTimeout: false, stdout: '', stderr: '', ...o,
 });
 const limits = { cpuMs: 1000, memoryKb: 65536 };

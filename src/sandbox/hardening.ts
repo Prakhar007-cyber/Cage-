@@ -33,7 +33,7 @@ export const HARDENED: Hardening = {
   memoryCeilingMb: null,
   swapMb: 0,
   tmpfsMb: 64,
-  ulimits: { fsizeBytes: 16 * 1024 * 1024, nofile: 64, nproc: 128 },
+  ulimits: { fsizeBytes: 16 * 1024 * 1024, nofile: 64, nproc: 256 },
   nonRoot: true,
   noNewPrivileges: true,
 };

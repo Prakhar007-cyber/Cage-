@@ -26,6 +26,8 @@ export interface RunResult {
   cpuMs: number;
   wallMs: number;
   memoryKb: number;
+  /** CPU used by the whole container cgroup during the run (-1 if unavailable). */
+  cgroupCpuMs: number;
   oomKilled: boolean;
   outputExceeded: boolean;
   wallTimeout: boolean;
@@ -67,6 +69,17 @@ export function buildRequest(nonce: string, req: BatchRequest): string {
   });
 }
 
+/**
+ * CPU charged to a run. Normally the wait4 figure (exact, excludes our supervisor). If the
+ * container's cgroup saw clearly more CPU than wait4 reports, the program hid work in processes
+ * it never waited for (for example a detached child), so the cgroup figure is charged instead.
+ */
+export function chargedCpuMs(waitCpuMs: number, cgroupCpuMs: number): number {
+  if (cgroupCpuMs < 0) return waitCpuMs;
+  const slack = 100 + waitCpuMs * 0.05;
+  return cgroupCpuMs - waitCpuMs > slack ? cgroupCpuMs : waitCpuMs;
+}
+
 /** Returns null when no valid result line with our nonce exists (supervisor died or was killed). */
 export function parseResponse(stdout: string, nonce: string): RunResult[] | null {
   const prefix = `CAGE-RESULT:${nonce}:`;
@@ -80,11 +93,14 @@ export function parseResponse(stdout: string, nonce: string): RunResult[] | null
   }
   return (parsed.results ?? []).map((r) => {
     const num = (k: string) => (typeof r[k] === 'number' ? (r[k] as number) : 0);
+    const waitCpuMs = Math.round((num('cpu_user') + num('cpu_sys')) * 1000);
+    const cgroupCpuMs = typeof r.cgroup_cpu === 'number' && r.cgroup_cpu >= 0 ? Math.round(r.cgroup_cpu * 1000) : -1;
     return {
       id: String(r.id),
       exitCode: typeof r.exit_code === 'number' ? r.exit_code : null,
       signal: typeof r.signal === 'number' ? r.signal : null,
-      cpuMs: Math.round((num('cpu_user') + num('cpu_sys')) * 1000),
+      cpuMs: chargedCpuMs(waitCpuMs, cgroupCpuMs),
+      cgroupCpuMs,
       wallMs: Math.round(num('wall') * 1000),
       memoryKb: num('max_rss_kb'),
       oomKilled: r.oom_killed === true,

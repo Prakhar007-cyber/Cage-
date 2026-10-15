@@ -53,6 +53,8 @@ export interface JudgeOptions {
   borderlineRerun: boolean;
   machineMultiplier: number;
   taskId?: number | string;
+  /** Keep the first 2 KB of stdout in detail (used by the attack suite to read its markers). */
+  keepStdout?: boolean;
 }
 
 export interface TestResult {
@@ -64,7 +66,7 @@ export interface TestResult {
   exitCode: number | null;
   signal: number | null;
   reruns: number;
-  detail: { stderr?: string; check?: CheckResult; note?: string; cpuSamples?: number[] };
+  detail: { stderr?: string; stdout?: string; check?: CheckResult; note?: string; cpuSamples?: number[] };
 }
 
 export interface JudgeOutcome {
@@ -159,7 +161,7 @@ export async function judge(
         const t = batch.find((x) => String(x.ord) === r.id)!;
         let reruns = 0;
         let samples: number[] | undefined;
-        if (opts.borderlineRerun && isBorderline(r.cpuMs, cpuLimitMs) && classifyRun(r, limits) !== 'MLE') {
+        if (opts.borderlineRerun && isBorderline(r.cpuMs, cpuLimitMs) && classifyRun(r, limits, lang.oomMarkers) !== 'MLE') {
           samples = [r.cpuMs];
           for (let k = 1; k < BORDERLINE_SAMPLES; k++) {
             const [again] = await execBatch(c, { runs: [spec(t)], stopOnFailure: true });
@@ -174,7 +176,7 @@ export async function judge(
       }
       const checks = await runCheckers(problem.checker, pending, opts, () => checker, (x) => (checker = x));
       for (const [idx, p] of pending.entries()) {
-        const runVerdict = classifyRun(p.r, limits);
+        const runVerdict = classifyRun(p.r, limits, lang.oomMarkers);
         const check = checks[idx];
         const verdict: Verdict = runVerdict === 'OK' ? (check?.ok ? 'AC' : check?.checkerError ? 'IE' : 'WA') : runVerdict;
         outcome.results.push({
@@ -188,6 +190,7 @@ export async function judge(
           reruns: p.reruns,
           detail: {
             ...(p.r.stderr ? { stderr: p.r.stderr.slice(-2000) } : {}),
+            ...(opts.keepStdout ? { stdout: p.r.stdout.slice(0, 2048) } : {}),
             ...(check && runVerdict === 'OK' ? { check } : {}),
             ...(p.samples ? { cpuSamples: p.samples } : {}),
           },

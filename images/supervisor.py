@@ -68,6 +68,21 @@ def read_oom_kills():
     return -1
 
 
+def read_cgroup_cpu_s():
+    # Total CPU used by EVERYTHING in this container's cgroup. wait4 only sees processes we reap,
+    # so a submission could fork a detached child to do the work "for free"; the cgroup cannot be
+    # fooled. It also includes our own small polling overhead, which is documented.
+    try:
+        with open("/sys/fs/cgroup/cpu.stat") as f:
+            for line in f:
+                k, v = line.split()
+                if k == "usage_usec":
+                    return int(v) / 1e6
+    except OSError:
+        pass
+    return -1.0
+
+
 def limits_for(cpu_kill_s, stack_mb):
     def apply():
         os.setsid()  # own process group, so we can kill the whole group at once
@@ -112,6 +127,7 @@ def run_one(spec):
     env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": WORK, "TMPDIR": WORK, "LANG": "C.UTF-8"}
 
     oom_before = read_oom_kills()
+    cg_before = read_cgroup_cpu_s()
     start = time.monotonic()
     try:
         proc = subprocess.Popen(
@@ -170,6 +186,7 @@ def run_one(spec):
             break
 
     wall = time.monotonic() - start
+    cg_after = read_cgroup_cpu_s()
     kill_everything_else()
     oom_after = read_oom_kills()
     out = bytes(bufs[out_fd][:out_limit])
@@ -186,6 +203,7 @@ def run_one(spec):
         "cpu_user": rusage.ru_utime,
         "cpu_sys": rusage.ru_stime,
         "wall": wall,
+        "cgroup_cpu": (cg_after - cg_before) if cg_before >= 0 else -1,
         "max_rss_kb": rusage.ru_maxrss,
         "oom_killed": oom_before >= 0 and oom_after > oom_before,
         "output_exceeded": output_exceeded,

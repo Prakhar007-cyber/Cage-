@@ -40,7 +40,7 @@ describe('buildRunArgs (hardened)', () => {
     expect(pair(args, '--cpus')).toBe('1');
     expect(pair(args, '--tmpfs')).toBe('/work:rw,exec,nosuid,nodev,size=64m,uid=23456,gid=23456,mode=0700');
     const ulimits = args.filter((_, i) => args[i - 1] === '--ulimit');
-    expect(ulimits).toEqual([`fsize=${16 * 1024 * 1024}`, 'nofile=64', 'core=0', 'nproc=128']);
+    expect(ulimits).toEqual([`fsize=${16 * 1024 * 1024}`, 'nofile=64', 'core=0', 'nproc=256']);
   });
   it('labels containers for the janitor and puts the image last', () => {
     expect(args).toContain('cage=1');

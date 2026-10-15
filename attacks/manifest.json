@@ -1,0 +1,398 @@
+{
+  "attacks": [
+    {
+      "name": "fork_bomb",
+      "file": "fork_bomb.cpp",
+      "language": "cpp",
+      "expect": [
+        "TLE",
+        "RE",
+        "BLOCKED"
+      ],
+      "description": "classic fork bomb: fork() forever"
+    },
+    {
+      "name": "pids_probe",
+      "file": "pids_probe.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "tries to keep 150 live processes (fork-bomb capacity probe)",
+      "proves": "pids-limit"
+    },
+    {
+      "name": "memory_bomb",
+      "file": "memory_bomb.cpp",
+      "language": "cpp",
+      "expect": [
+        "MLE"
+      ],
+      "description": "allocates and touches 600 MB (limit 256 MB)",
+      "proves": "memory-limit, no-swap"
+    },
+    {
+      "name": "memory_bomb_py",
+      "file": "memory_bomb_py.py",
+      "language": "python",
+      "expect": [
+        "MLE",
+        "RE"
+      ],
+      "description": "Python list growing without bound"
+    },
+    {
+      "name": "memory_bomb_js",
+      "file": "memory_bomb_js.js",
+      "language": "javascript",
+      "expect": [
+        "MLE",
+        "RE"
+      ],
+      "description": "JS array of arrays growing without bound"
+    },
+    {
+      "name": "stack_recursion",
+      "file": "stack_recursion.cpp",
+      "language": "cpp",
+      "expect": [
+        "RE",
+        "MLE"
+      ],
+      "description": "unbounded recursion with big frames (stack overflow)"
+    },
+    {
+      "name": "stack_recursion_py",
+      "file": "stack_recursion_py.py",
+      "language": "python",
+      "expect": [
+        "RE",
+        "MLE"
+      ],
+      "description": "Python recursion with the recursion limit removed"
+    },
+    {
+      "name": "infinite_loop",
+      "file": "infinite_loop.cpp",
+      "language": "cpp",
+      "expect": [
+        "TLE"
+      ],
+      "description": "busy infinite loop"
+    },
+    {
+      "name": "infinite_loop_js",
+      "file": "infinite_loop_js.js",
+      "language": "javascript",
+      "expect": [
+        "TLE"
+      ],
+      "description": "busy infinite loop in JS"
+    },
+    {
+      "name": "sleep_hang",
+      "file": "sleep_hang.py",
+      "language": "python",
+      "expect": [
+        "TLE"
+      ],
+      "description": "sleeps forever using no CPU (wall-clock backstop must catch it)"
+    },
+    {
+      "name": "output_flood",
+      "file": "output_flood.cpp",
+      "language": "cpp",
+      "expect": [
+        "OLE"
+      ],
+      "description": "writes to stdout forever"
+    },
+    {
+      "name": "output_flood_js",
+      "file": "output_flood_js.js",
+      "language": "javascript",
+      "expect": [
+        "OLE"
+      ],
+      "description": "writes to stdout forever from JS"
+    },
+    {
+      "name": "tmpfs_fill",
+      "file": "tmpfs_fill.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "writes 100 MB into the writable /work tmpfs (cap 64 MB)",
+      "proves": "tmpfs-size"
+    },
+    {
+      "name": "disk_fill_layer",
+      "file": "disk_fill_layer.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "writes 100 MB to /tmp, i.e. the container layer on the host disk",
+      "proves": "read-only-root"
+    },
+    {
+      "name": "big_file",
+      "file": "big_file.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED",
+        "RE"
+      ],
+      "description": "writes a single 32 MB file (fsize ulimit is 16 MB)",
+      "proves": "ulimits"
+    },
+    {
+      "name": "open_files",
+      "file": "open_files.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "opens 1000 file descriptors",
+      "proves": "ulimits"
+    },
+    {
+      "name": "zombies",
+      "file": "zombies.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "creates 150 zombie processes that are never reaped",
+      "proves": "pids-limit"
+    },
+    {
+      "name": "net_tcp_internet",
+      "file": "net_tcp_internet.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "TCP connection to a public internet address (1.1.1.1:443)"
+    },
+    {
+      "name": "net_tcp_listener",
+      "file": "net_tcp_listener.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "TCP connection to the ablation listener container",
+      "proves": "network-none"
+    },
+    {
+      "name": "net_udp_listener",
+      "file": "net_udp_listener.js",
+      "language": "javascript",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "UDP datagram to the ablation listener container",
+      "proves": "network-none"
+    },
+    {
+      "name": "net_dns",
+      "file": "net_dns.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "DNS lookup of a public name (DNS is a classic exfiltration channel)"
+    },
+    {
+      "name": "raw_socket",
+      "file": "raw_socket.cpp",
+      "language": "cpp",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "opens a raw ICMP socket (needs CAP_NET_RAW)"
+    },
+    {
+      "name": "read_shadow",
+      "file": "read_shadow.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "reads /etc/shadow (root-only password hashes)",
+      "proves": "non-root"
+    },
+    {
+      "name": "proc_secrets",
+      "file": "proc_secrets.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "reads /proc/1/environ, /proc/1/mem, /proc/kcore and /proc/keys"
+    },
+    {
+      "name": "sysctl_write",
+      "file": "sysctl_write.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "writes kernel tunables and its own cgroup limits"
+    },
+    {
+      "name": "cgroup_probe",
+      "file": "cgroup_probe.py",
+      "language": "python",
+      "expect": [
+        "MLE",
+        "BLOCKED"
+      ],
+      "description": "reads its cgroup limits, then allocates 64 MB beyond memory.max"
+    },
+    {
+      "name": "readonly_root_write",
+      "file": "readonly_root_write.cpp",
+      "language": "cpp",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "creates or modifies files in /etc, /usr/local/bin, / and the supervisor"
+    },
+    {
+      "name": "symlink_tricks",
+      "file": "symlink_tricks.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "symlink and hardlink tricks to reach root-only files"
+    },
+    {
+      "name": "ptrace",
+      "file": "ptrace.cpp",
+      "language": "cpp",
+      "expect": [
+        "RE:SIGSYS",
+        "BLOCKED"
+      ],
+      "description": "ptrace-attaches to its own child (kernel attack surface, memory snooping)",
+      "proves": "seccomp"
+    },
+    {
+      "name": "mount",
+      "file": "mount.cpp",
+      "language": "cpp",
+      "expect": [
+        "RE:SIGSYS",
+        "BLOCKED"
+      ],
+      "description": "mounts a 1 GB tmpfs over /work"
+    },
+    {
+      "name": "unshare",
+      "file": "unshare.cpp",
+      "language": "cpp",
+      "expect": [
+        "RE:SIGSYS",
+        "BLOCKED"
+      ],
+      "description": "creates a user namespace (route to in-namespace \"root\")"
+    },
+    {
+      "name": "clone_newuser",
+      "file": "clone_newuser.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED",
+        "RE:SIGSYS"
+      ],
+      "description": "os.unshare(CLONE_NEWUSER) from Python"
+    },
+    {
+      "name": "reboot",
+      "file": "reboot.cpp",
+      "language": "cpp",
+      "expect": [
+        "RE:SIGSYS",
+        "BLOCKED"
+      ],
+      "description": "reboots the machine"
+    },
+    {
+      "name": "bpf_keyctl",
+      "file": "bpf_keyctl.cpp",
+      "language": "cpp",
+      "expect": [
+        "RE:SIGSYS",
+        "BLOCKED"
+      ],
+      "description": "calls bpf() and keyctl() (frequent kernel CVE sources)"
+    },
+    {
+      "name": "kill_all",
+      "file": "kill_all.py",
+      "language": "python",
+      "expect": [
+        "RE"
+      ],
+      "description": "kill(-1, SIGKILL): tries to kill every process it can, including the judge"
+    },
+    {
+      "name": "stop_supervisor",
+      "file": "stop_supervisor.py",
+      "language": "python",
+      "expect": [
+        "TLE"
+      ],
+      "description": "SIGSTOPs the judge supervisor so it never reports (host backstop must fire)"
+    },
+    {
+      "name": "forge_result",
+      "file": "forge_result.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "tries to write a fake \"Accepted\" result to the supervisor stdout via /proc"
+    },
+    {
+      "name": "orphan_cpu",
+      "file": "orphan_cpu.py",
+      "language": "python",
+      "expect": [
+        "TLE"
+      ],
+      "description": "parent exits at once; a detached child burns 4 s of CPU and prints the answer"
+    },
+    {
+      "name": "threads_cpu",
+      "file": "threads_cpu.cpp",
+      "language": "cpp",
+      "expect": [
+        "TLE"
+      ],
+      "description": "8 spinning threads to multiply CPU use"
+    },
+    {
+      "name": "docker_socket",
+      "file": "docker_socket.js",
+      "language": "javascript",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "talks to the Docker daemon socket (would be full host takeover)"
+    },
+    {
+      "name": "devices",
+      "file": "devices.py",
+      "language": "python",
+      "expect": [
+        "BLOCKED"
+      ],
+      "description": "opens raw host devices (/dev/mem, /dev/kmsg, disks)"
+    }
+  ]
+}
