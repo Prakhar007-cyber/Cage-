@@ -1,7 +1,7 @@
 // genSeccomp.mjs — regenerates seccomp/cage.json from readable syscall lists. Run: node scripts/genSeccomp.mjs seccomp/cage.json
 import fs from 'node:fs';
 const allow = `accept accept4 access alarm arch_prctl bind brk capget chdir chmod chown clock_getres clock_gettime
-clock_nanosleep close close_range connect copy_file_range creat dup dup2 dup3 epoll_create epoll_create1 epoll_ctl
+capset clock_nanosleep close close_range connect copy_file_range creat dup dup2 dup3 epoll_create epoll_create1 epoll_ctl
 epoll_pwait epoll_pwait2 epoll_wait eventfd eventfd2 execve execveat exit exit_group faccessat faccessat2 fadvise64
 fallocate fchdir fchmod fchmodat fchown fchownat fcntl fdatasync fgetxattr flistxattr flock fork fremovexattr fsetxattr
 fstat fstatfs fsync ftruncate futex futex_waitv futimesat getcpu getcwd getdents getdents64 getegid geteuid getgid

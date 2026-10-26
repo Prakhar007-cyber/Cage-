@@ -24,6 +24,7 @@
     "chown",
     "clock_getres",
     "clock_gettime",
+    "capset",
     "clock_nanosleep",
     "close",
     "close_range",

@@ -8,7 +8,7 @@
  * This module has no database access: it can be called by the worker, `cage attack`, and
  * `cage stability` alike.
  */
-import { COMPILE_LIMITS, getLanguage, type Language } from '../languages';
+import { COMPILE_LIMITS, getLanguage } from '../languages';
 import type { Hardening } from '../sandbox/hardening';
 import type { RunResult, RunSpec } from '../sandbox/protocol';
 import {
@@ -19,8 +19,8 @@ import {
   type Container,
   type SandboxProvider,
 } from '../sandbox/sandbox';
-import { checkBuiltin, type CheckerConfig, type CheckResult } from './checkers';
-import { cleanCompileOutput } from './explain';
+import type { CheckerConfig, CheckResult } from './checkers';
+import { compile, runCheckers } from './steps';
 import {
   BORDERLINE_SAMPLES,
   cpuKillSeconds,
@@ -207,85 +207,6 @@ export async function judge(
   outcome.timeMs = Math.max(0, ...outcome.results.map((r) => r.cpuMs));
   outcome.memoryKb = Math.max(0, ...outcome.results.map((r) => r.memoryKb));
   return outcome;
-}
-
-async function compile(c: Container, cmd: string[], files: Record<string, string>) {
-  await setMemory(c, COMPILE_LIMITS.memoryMb);
-  const [r] = await execBatch(c, {
-    files,
-    stopOnFailure: true,
-    runs: [
-      {
-        id: 'compile',
-        cmd,
-        stdin: '',
-        cpuKillS: COMPILE_LIMITS.cpuMs / 1000,
-        wallLimitS: COMPILE_LIMITS.wallMs / 1000,
-        outputLimitBytes: COMPILE_LIMITS.outputKb * 1024,
-        stderrLimitBytes: COMPILE_LIMITS.outputKb * 1024,
-      },
-    ],
-  });
-  if (!r) return { failed: true, output: 'compiler produced no result', cpuMs: 0 };
-  const failed = r.exitCode !== 0 || r.signal !== null || r.wallTimeout;
-  let output = cleanCompileOutput(`${r.stdout}${r.stderr}`);
-  if (r.wallTimeout || r.signal === 24) output = `compilation exceeded its time limit\n${output}`;
-  if (r.oomKilled) output = `compilation exceeded its memory limit\n${output}`;
-  return { failed, output, cpuMs: r.cpuMs };
-}
-
-/** Built-in checkers run on the host; a custom checker runs in its own sandbox container. */
-async function runCheckers(
-  cfg: CheckerConfig,
-  pending: Array<{ t: Testcase; r: RunResult }>,
-  opts: JudgeOptions,
-  getChecker: () => Container | null,
-  setChecker: (c: Container) => void,
-): Promise<Array<CheckResult | undefined>> {
-  if (cfg.mode !== 'custom') {
-    return pending.map((p) => (p.r.exitCode === 0 && !p.r.outputExceeded ? checkBuiltin(cfg, p.t.expected, p.r.stdout) : undefined));
-  }
-  const ok = pending.filter((p) => p.r.exitCode === 0 && p.r.signal === null && !p.r.outputExceeded);
-  if (ok.length === 0) return pending.map(() => undefined);
-  const lang: Language = getLanguage(cfg.language);
-  let checker = getChecker();
-  const files: Record<string, string> = {};
-  if (!checker) {
-    checker = await opts.provider.acquire(lang, { memoryMb: COMPILE_LIMITS.memoryMb, role: 'checker', taskId: opts.taskId });
-    setChecker(checker);
-    files[lang.sourceFile] = cfg.source;
-    if (lang.compile) {
-      const ce = await compile(checker, lang.compile, files);
-      if (ce.failed) return pending.map(() => ({ ok: false, checkerError: true, message: 'checker failed to compile' }));
-      delete files[lang.sourceFile];
-    }
-    await setMemory(checker, 256);
-  }
-  for (const p of ok) {
-    files[`in_${p.t.ord}`] = p.t.input;
-    files[`exp_${p.t.ord}`] = p.t.expected;
-    files[`out_${p.t.ord}`] = p.r.stdout;
-  }
-  const res = await execBatch(checker, {
-    files,
-    stopOnFailure: false,
-    runs: ok.map((p) => ({
-      id: String(p.t.ord),
-      cmd: [...lang.run, `in_${p.t.ord}`, `exp_${p.t.ord}`, `out_${p.t.ord}`],
-      stdin: '',
-      cpuKillS: 5,
-      wallLimitS: 10,
-      outputLimitBytes: 4096,
-    })),
-  });
-  return pending.map((p) => {
-    const r = res.find((x) => x.id === String(p.t.ord));
-    if (!r) return undefined;
-    const message = r.stdout.split('\n')[0]?.slice(0, 200) || undefined;
-    if (r.exitCode === 0) return { ok: true, ...(message ? { message } : {}) };
-    if (r.exitCode === 1) return { ok: false, ...(message ? { message } : {}) };
-    return { ok: false, checkerError: true, message: `checker exited with ${r.exitCode ?? r.signal}` };
-  });
 }
 
 function blankResult(ord: number, verdict: Verdict, note: string): TestResult {
