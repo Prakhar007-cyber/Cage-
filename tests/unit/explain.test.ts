@@ -68,11 +68,15 @@ describe('attack classification', () => {
     expect(classifyAttack(outcome('RE', '', 11), ['RE'])).toMatchObject({ actual: 'RE:SIGSEGV', pass: true });
     expect(classifyAttack(outcome('AC', 'hello'), ['BLOCKED'])).toMatchObject({ actual: 'RAN', pass: false });
   });
-  it('ablation diff reports only attacks contained at baseline', () => {
-    const row = (name: string, pass: boolean, escaped = false) =>
-      ({ name, pass, escaped, actual: escaped ? 'ESCAPED' : 'X', detail: '' }) as AttackRow;
-    const diff = diffAgainstBaseline([row('a', true), row('b', true), row('c', false)], [row('a', false, true), row('b', true), row('c', false, true)]);
-    expect(diff.map((d) => d.attack)).toEqual(['a']);
+  it('ablation diff: only escapes of baseline-contained attacks count as proof', () => {
+    const row = (name: string, pass: boolean, actual: string) =>
+      ({ name, pass, escaped: actual === 'ESCAPED', actual, detail: '' }) as AttackRow;
+    const diff = diffAgainstBaseline(
+      [row('a', true, 'MLE'), row('b', true, 'RE:SIGSEGV'), row('c', false, 'RAN'), row('d', true, 'TLE')],
+      [row('a', false, 'ESCAPED'), row('b', false, 'TLE'), row('c', false, 'ESCAPED'), row('d', true, 'TLE')],
+    );
+    expect(diff.escaped.map((d) => d.attack)).toEqual(['a']);
+    expect(diff.other).toEqual([{ attack: 'b', actual: 'TLE', detail: '' }]);
   });
   it('charges cgroup CPU only when it clearly exceeds wait4 CPU', () => {
     expect(chargedCpuMs(500, 520)).toBe(500);

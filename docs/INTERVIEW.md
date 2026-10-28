@@ -1,0 +1,138 @@
+# 25 likely interview questions (honest short answers)
+
+**1. Isn't this just Judge0?**
+No, and I don't claim it replaces Judge0 or DMOJ; they are mature and far more complete. The
+execution engine is the part every judge has. What I focused on is making the security and
+fairness claims *checkable*: a 41-program attack suite, an ablation matrix that weakens one
+hardening flag at a time to show which attack each flag stops, a measured verdict flip rate, and
+an explainer. Those are the parts I can defend in detail.
+
+**2. How do you prevent a fork bomb?**
+`--pids-limit 64` on the container's cgroup: once 64 tasks exist, `fork()` returns EAGAIN, so the
+bomb just spins until the CPU/wall limit makes it TLE. The ablation proves this flag matters:
+with only pids-limit raised (to a 1024 ceiling), `pids_probe` and `zombies` hold 150 processes.
+`RLIMIT_NPROC` is only a backstop, because it counts per uid across the whole kernel. That's also
+why each container gets a random uid.
+
+**3. Why is Docker not a perfect sandbox?**
+Containers share the host kernel. Any kernel bug reachable through an allowed syscall, or a
+runc/containerd bug, is a full escape, and side channels are not addressed at all. Seccomp shrinks
+the reachable kernel surface but cannot remove it. Production would use gVisor or Firecracker on
+dedicated hosts (see `docs/SECURITY.md`).
+
+**4. How do you make timing fair?**
+Four things. (a) Judge on CPU time from `wait4` (user + system), not wall time, so a busy
+neighbour slows wall time but not CPU time. (b) Wall time is only a backstop for sleeping or blocked
+programs. (c) A per-machine multiplier from `cage calibrate`. (d) If CPU time lands within 70–130 % of
+the limit, re-run twice and use the median. Measured: {{STABILITY_SENTENCE}}
+
+**5. Why `docker exec` into a pre-started container instead of `docker run` per test?**
+Starting a container costs {{COLD_P50}} ms p50 on this machine versus {{WARM_P50}} ms for a warm one
+({{SPEEDUP}}× faster). Every testcase batch of a submission goes through `docker exec` into that one
+container. Testcases are sent in batches of 5 per exec to spread the exec cost.
+
+**6. Doesn't a warm pool leak state between users?**
+It would if containers were reused. Mine are single-use: a pool container serves exactly one
+submission and is then destroyed, and a fresh one is started in the background. The pool only
+moves the *start* cost off the critical path. Reusing containers would be faster still, but files
+in /work, background processes or page cache contents could leak, so I deliberately don't.
+
+**7. Why Postgres as a queue and not Redis/BullMQ?**
+One fewer moving part. `FOR UPDATE SKIP LOCKED` lets many workers claim different rows without
+blocking each other. Leases handle dead workers, and the verdict commits in the same transaction
+as the task state, so there's no dual-write problem. At this scale Postgres is plenty; measured
+throughput is in `docs/benchmarks.md`.
+
+**8. What happens if a worker dies mid-judge?**
+Its lease (30 s, renewed every 10 s) expires, and the reaper sets the task back to `queued`. Its
+container is still running, labelled `cage.task=<id>`, and the janitor removes it because that
+task is no longer `running`. Another worker re-judges it. `tests/integration/queue.test.ts`
+really SIGKILLs a worker process to check this, and the chaos script does it repeatedly under load.
+
+**9. Could a slow "zombie" worker overwrite the verdict later?**
+No. `attempts` is incremented on every claim and acts as a fencing token. `finalize()` only
+updates `WHERE id=? AND attempts=? AND worker_id=? AND state='running'`, so a stale worker's write
+affects 0 rows and is counted in `stale_completions_rejected`. The `verdict_writes` column lets
+tests assert that every verdict was written exactly once.
+
+**10. How do you detect MLE reliably?**
+Three signals. (a) The cgroup's `memory.events` `oom_kill` counter increased (the kernel killed it).
+(b) `ru_maxrss` from wait4 is above the limit. (c) The runtime reported its own out-of-memory error
+(V8 heap abort, `MemoryError`, `bad_alloc`). The container gets the limit plus 32 MB headroom for
+the supervisor, and swap is disabled (`--memory-swap = --memory`). The ablation shows that without
+the no-swap flag a 600 MB allocation succeeds under a 256 MB limit by swapping.
+
+**11. What's the verdict priority when several things go wrong?**
+IE > OLE > MLE > TLE > RE > (checker) WA/AC. A process we kill for breaking a limit always
+"crashes" (SIGKILL/SIGXCPU), so the limit is the real cause and outranks RE. The submission's
+verdict is the first failing test in order.
+
+**12. How does the output limit work without buffering huge outputs?**
+The supervisor reads the pipe in 64 KB chunks and keeps at most limit+1 bytes. As soon as the limit
+is crossed it kills the process group, and the verdict is OLE. The host also caps how many bytes it
+will read from `docker exec`.
+
+**13. What does your seccomp profile do beyond Docker's default?**
+It's an allowlist (default EPERM). 48 dangerous syscalls (ptrace, process_vm_*, mount, unshare, setns, bpf,
+keyctl, perf_event_open, kexec, reboot, userfaultfd, ...) kill the process with SIGSYS so the
+explainer can say "blocked system call". `clone` is only allowed without namespace flags, and
+`clone3`/io_uring return ENOSYS so runtimes fall back. The ablation shows the concrete difference:
+with Docker's default profile, `ptrace` of a child succeeds.
+
+**14. Did the ablation ever surprise you?**
+Yes. The first run showed that every container failed to *start* when no-new-privileges was off.
+The cause: without NNP, runc installs the seccomp filter before dropping capabilities, and my
+allowlist was missing `capset`. That was a real bug in my profile, invisible in the normal
+configuration. I fixed it and re-ran the whole matrix.
+
+**15. Which flags could you NOT prove necessary?**
+{{UNPROVEN_SENTENCE}} I report that honestly. It means another layer (non-root uid, stripped setuid
+bits) already stops every attack in my suite, so those flags are defence in depth.
+
+**16. How could a submission cheat on CPU time, and how do you stop it?**
+`wait4` only counts processes you wait for. Attack `orphan_cpu` exits immediately and lets a
+detached child do the work. The supervisor also reads the cgroup's `cpu.stat`, and if the container
+used clearly more CPU than wait4 reports, it charges the cgroup figure. That attack gets TLE.
+
+**17. Can the program forge an "Accepted" result?**
+It runs as the same uid as the supervisor, so in principle it could open
+`/proc/<supervisor>/fd/1`. The supervisor calls `prctl(PR_SET_DUMPABLE, 0)`, which makes its /proc
+entries root-owned and blocks ptrace. On top of that, the host only accepts a result line carrying a
+per-request random nonce. Attack `forge_result` checks this.
+
+**18. What if the program SIGSTOPs or kills the supervisor?**
+Killing it: the exec ends without a nonce line while the container is still running, so that's RE
+(the submission broke its own run). Stopping it: the host's wall-clock backstop fires,
+`docker kill`s the container, and the verdict is TLE. Both are in the attack suite.
+
+**19. How is the custom checker isolated?**
+It's problem-setter code, but it still runs in its own sandbox container, compiled once per
+submission, with `checker input expected output` (exit 0 = AC, 1 = WA, anything else = IE).
+
+**20. How does the live leaderboard work across processes?**
+`finalize()` calls `pg_notify('cage_leaderboard', contestId)` inside the verdict transaction, so
+only committed verdicts notify. The API process LISTENs on one dedicated connection, debounces for
+250 ms, recomputes, and pushes over SSE to subscribers.
+
+**21. How is ICPC penalty computed?**
+For each solved problem: minutes from contest start to the first AC, plus 20 per rejected attempt
+before it. CE and IE are not penalised. Sorting is solved desc, penalty asc, earlier last AC. It's
+a pure function with unit tests.
+
+**22. How do you make submissions idempotent?**
+Clients send `Idempotency-Key`. There's a unique index on `(user_id, idempotency_key)` and the insert
+uses `ON CONFLICT DO NOTHING`, then reads the existing row. Two concurrent retries produce one
+submission; the replay returns 200 with the same id.
+
+**23. How did you verify "exactly once" under failures?**
+`npm run chaos` runs worker *processes*, then randomly SIGKILLs them and `docker kill`s sandbox
+containers until all submissions are terminal. Result: {{CHAOS_SENTENCE}}
+
+**24. What are the biggest limitations?**
+No authentication (`X-User-Id` is trusted), in-memory per-process rate limits, testcases stored in
+Postgres (fine for small tests, not for 100 MB inputs), Docker-level isolation only, and all numbers
+measured on one Docker Desktop laptop.
+
+**25. What would you do next?**
+Run the same attack and ablation suite under gVisor (`--runtime=runsc`) to compare containment and
+cost, move testcases to object storage with hashes, add real auth, and benchmark on native Linux.

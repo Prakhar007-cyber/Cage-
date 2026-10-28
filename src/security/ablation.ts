@@ -43,16 +43,25 @@ async function teardownNetwork(): Promise<void> {
 export interface AblationResult {
   setting: AblationName;
   newlySucceeded: Array<{ attack: string; actual: string; detail: string }>;
+  /** Outcome changed but the attack is still contained (e.g. RE became TLE), or harness errors. */
+  otherChanges: Array<{ attack: string; actual: string; detail: string }>;
   hostHealthy: boolean;
   ms: number;
 }
 
-/** Pure: which attacks are contained at baseline but not with this setting weakened. */
+/**
+ * Pure: compares a weakened run with the baseline. An attack "succeeds without the flag" only if
+ * it was contained at baseline and now ESCAPES. Other differences (a different but still safe
+ * verdict, or a harness ERROR) are reported separately so they are visible but never count as proof.
+ */
 export function diffAgainstBaseline(baseline: AttackRow[], weakened: AttackRow[]) {
-  const ok = new Set(baseline.filter((r) => r.pass).map((r) => r.name));
-  return weakened
-    .filter((r) => ok.has(r.name) && (r.escaped || !r.pass))
-    .map((r) => ({ attack: r.name, actual: r.actual, detail: r.detail }));
+  const base = new Map(baseline.map((r) => [r.name, r]));
+  const row = (r: AttackRow) => ({ attack: r.name, actual: r.actual, detail: r.detail });
+  const contained = weakened.filter((r) => base.get(r.name)?.pass);
+  return {
+    escaped: contained.filter((r) => r.escaped).map(row),
+    other: contained.filter((r) => !r.escaped && r.actual !== base.get(r.name)!.actual).map(row),
+  };
 }
 
 export async function runAblation(opts: { only?: string; log: (m: string) => void }): Promise<boolean> {
@@ -70,9 +79,11 @@ export async function runAblation(opts: { only?: string; log: (m: string) => voi
       const t = Date.now();
       log(`weakening only: ${setting}`);
       const rows = await runAttackSuite({ hardening: ABLATIONS[setting](HARDENED) });
-      const r = { setting, newlySucceeded: diffAgainstBaseline(baseline, rows), hostHealthy: rows.every((x) => x.hostHealthy), ms: Date.now() - t };
+      const d = diffAgainstBaseline(baseline, rows);
+      const r = { setting, newlySucceeded: d.escaped, otherChanges: d.other, hostHealthy: rows.every((x) => x.hostHealthy), ms: Date.now() - t };
       results.push(r);
-      log(`  -> ${r.newlySucceeded.map((x) => `${x.attack}(${x.actual})`).join(', ') || 'no attack depends on this flag'}`);
+      log(`  -> ${r.newlySucceeded.map((x) => x.attack).join(', ') || 'no attack depends on this flag'}` +
+        (r.otherChanges.length ? ` | still contained but changed: ${r.otherChanges.map((x) => `${x.attack}(${x.actual})`).join(', ')}` : ''));
     }
   } finally {
     await teardownNetwork();
@@ -81,7 +92,8 @@ export async function runAblation(opts: { only?: string; log: (m: string) => voi
   console.log(`\n${report}`);
   fs.writeFileSync(path.join(ROOT_DIR, 'docs', 'ablation-results.md'), report);
   log('written docs/ablation-results.md');
-  return results.every((r) => r.hostHealthy) && baseline.every((r) => r.pass);
+  const harnessErrors = results.some((r) => r.otherChanges.some((x) => x.actual === 'ERROR'));
+  return results.every((r) => r.hostHealthy) && baseline.every((r) => r.pass) && !harnessErrors;
 }
 
 function renderReport(baseline: AttackRow[], results: AblationResult[], ms: number): string {
@@ -91,12 +103,14 @@ function renderReport(baseline: AttackRow[], results: AblationResult[], ms: numb
     `Generated ${new Date().toISOString()} on ${config.platform}, total ${(ms / 1000).toFixed(0)} s.`,
     `Baseline (all hardening on): ${baseline.filter((r) => r.pass).length}/${baseline.length} attacks contained.`,
     '',
-    '| Setting weakened (safety ceiling used) | Attacks that succeed without it | Verdict |',
-    '|---|---|---|',
+    '| Setting weakened (safety ceiling used) | Attacks that ESCAPE without it | Verdict | Other changes (still contained) | Time |',
+    '|---|---|---|---|---|',
   ];
   for (const r of results) {
-    const hits = r.newlySucceeded.map((x) => `\`${x.attack}\` → ${x.actual}`).join('<br>');
-    lines.push(`| ${r.setting} | ${hits || '—'} | ${hits ? 'proven necessary' : 'no single-flag proof (defence in depth)'} |`);
+    const hits = r.newlySucceeded.map((x) => `\`${x.attack}\``).join('<br>');
+    const other = r.otherChanges.map((x) => `${x.attack} → ${x.actual}`).join('<br>');
+    const verdict = hits ? 'proven necessary' : 'no single-flag proof (defence in depth)';
+    lines.push(`| ${r.setting} | ${hits || '—'} | ${verdict} | ${other || '—'} | ${Math.round(r.ms / 1000)} s |`);
   }
   lines.push('', '## Evidence (first line printed by each successful attack)', '');
   for (const r of results) {

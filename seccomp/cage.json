@@ -365,6 +365,19 @@
   },
   {
    "names": [
+    "open_tree",
+    "move_mount",
+    "fsopen",
+    "fsconfig",
+    "fsmount",
+    "fspick",
+    "mount_setattr"
+   ],
+   "action": "SCMP_ACT_ERRNO",
+   "errnoRet": 1
+  },
+  {
+   "names": [
     "ptrace",
     "process_vm_readv",
     "process_vm_writev",
@@ -405,13 +418,6 @@
     "userfaultfd",
     "syslog",
     "vhangup",
-    "move_mount",
-    "open_tree",
-    "fsopen",
-    "fsconfig",
-    "fsmount",
-    "fspick",
-    "mount_setattr",
     "pidfd_getfd"
    ],
    "action": "SCMP_ACT_KILL_PROCESS"
