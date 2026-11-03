@@ -42,11 +42,19 @@ describe('computeLeaderboard', () => {
       { userId: 'tieB', problemId: 2, verdict: 'AC', createdAt: at(30) },
     ]);
     expect(rows.map((r) => [r.userId, r.rank])).toEqual([
-      ['both', 1], ['fast', 2], ['tieA', 3], ['tieB', 3], ['slow', 5],
+      ['both', 1],
+      ['fast', 2],
+      ['tieA', 3],
+      ['tieB', 3],
+      ['slow', 5],
     ]);
   });
 
   it('ignores submissions to problems outside the contest', () => {
-    expect(computeLeaderboard(start, problems, [{ userId: 'x', problemId: 99, verdict: 'AC', createdAt: at(1) }])).toEqual([]);
+    expect(
+      computeLeaderboard(start, problems, [
+        { userId: 'x', problemId: 99, verdict: 'AC', createdAt: at(1) },
+      ]),
+    ).toEqual([]);
   });
 });

@@ -25,7 +25,19 @@ const pct = (xs: number[], p: number) => {
   const s = [...xs].sort((a, b) => a - b);
   return Math.round(s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))] ?? 0);
 };
-const trivial = { stopOnFailure: true, runs: [{ id: 'x', cmd: ['python3', '-c', 'print(1)'], stdin: '', cpuKillS: 2, wallLimitS: 5, outputLimitBytes: 100 }] };
+const trivial = {
+  stopOnFailure: true,
+  runs: [
+    {
+      id: 'x',
+      cmd: ['python3', '-c', 'print(1)'],
+      stdin: '',
+      cpuKillS: 2,
+      wallLimitS: 5,
+      outputLimitBytes: 100,
+    },
+  ],
+};
 const out: Record<string, unknown> = {};
 
 async function startLatency(n: number) {
@@ -60,12 +72,35 @@ async function startLatency(n: number) {
 async function compileTime(n: number) {
   const c = await startContainer(getLanguage('cpp'), { memoryMb: 768 });
   const res = await execBatch(c, {
-    files: { 'main.cpp': '#include <iostream>\nint main(){int a,b;std::cin>>a>>b;std::cout<<a+b;}' },
+    files: {
+      'main.cpp': '#include <iostream>\nint main(){int a,b;std::cin>>a>>b;std::cout<<a+b;}',
+    },
     stopOnFailure: true,
-    runs: Array.from({ length: n }, (_, i) => ({ id: String(i), cmd: ['g++', '-std=c++17', '-O2', '-o', 'main', 'main.cpp'], stdin: '', cpuKillS: 30, wallLimitS: 60, outputLimitBytes: 65536 })),
+    runs: Array.from({ length: n }, (_, i) => ({
+      id: String(i),
+      cmd: ['g++', '-std=c++17', '-O2', '-o', 'main', 'main.cpp'],
+      stdin: '',
+      cpuKillS: 30,
+      wallLimitS: 60,
+      outputLimitBytes: 65536,
+    })),
   });
   await destroyContainer(c);
-  return { n, cpuMs: { p50: pct(res.map((r) => r.cpuMs), 50) }, wallMs: { p50: pct(res.map((r) => r.wallMs), 50) } };
+  return {
+    n,
+    cpuMs: {
+      p50: pct(
+        res.map((r) => r.cpuMs),
+        50,
+      ),
+    },
+    wallMs: {
+      p50: pct(
+        res.map((r) => r.wallMs),
+        50,
+      ),
+    },
+  };
 }
 
 async function throughput(workers: number, submissions: number, problemId: number) {
@@ -76,15 +111,23 @@ async function throughput(workers: number, submissions: number, problemId: numbe
   };
   const warm = new WarmPool(workers, workers * 2, ['python', 'cpp']);
   await warm.warmUp();
-  const ws = Array.from({ length: workers }, () => new Worker({ provider: warm, log: () => undefined, pollMs: 50 }));
+  const ws = Array.from(
+    { length: workers },
+    () => new Worker({ provider: warm, log: () => undefined, pollMs: 50 }),
+  );
   const t = performance.now();
   for (let i = 0; i < submissions; i++) {
     const language = i % 2 ? 'cpp' : 'python';
-    ids.push((await createSubmission('bench', { problemId, language, source: sources[language] })).id);
+    ids.push(
+      (await createSubmission('bench', { problemId, language, source: sources[language] })).id,
+    );
   }
   for (const w of ws) await w.start();
   for (;;) {
-    const r = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM submissions WHERE id = ANY($1) AND status IN ('done','dead')`, [ids]);
+    const r = await pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM submissions WHERE id = ANY($1) AND status IN ('done','dead')`,
+      [ids],
+    );
     if (r.rows[0]!.n === ids.length) break;
     await new Promise((res) => setTimeout(res, 100));
   }
@@ -100,19 +143,36 @@ async function throughput(workers: number, submissions: number, problemId: numbe
   const wait = q.rows.map((r) => Number(r.wait));
   const run = q.rows.map((r) => Number(r.run));
   return {
-    workers, submissions, seconds: Number(seconds.toFixed(1)), perSecond: Number((submissions / seconds).toFixed(2)),
-    queueWaitMs: { p50: pct(wait, 50), p99: pct(wait, 99) }, runMs: { p50: pct(run, 50), p99: pct(run, 99) },
+    workers,
+    submissions,
+    seconds: Number(seconds.toFixed(1)),
+    perSecond: Number((submissions / seconds).toFixed(2)),
+    queueWaitMs: { p50: pct(wait, 50), p99: pct(wait, 99) },
+    runMs: { p50: pct(run, 50), p99: pct(run, 99) },
     allAccepted: q.rows.every((r) => r.verdict === 'AC'),
   };
 }
 
 await migrate();
-const dv = await docker(['version', '--format', '{{.Server.Version}} ({{.Server.Os}}/{{.Server.Arch}})']);
-const di = await docker(['info', '--format', '{{.OperatingSystem}}, kernel {{.KernelVersion}}, {{.NCPU}} CPUs, {{.MemTotal}} bytes, cgroup v{{.CgroupVersion}}']);
+const dv = await docker([
+  'version',
+  '--format',
+  '{{.Server.Version}} ({{.Server.Os}}/{{.Server.Arch}})',
+]);
+const di = await docker([
+  'info',
+  '--format',
+  '{{.OperatingSystem}}, kernel {{.KernelVersion}}, {{.NCPU}} CPUs, {{.MemTotal}} bytes, cgroup v{{.CgroupVersion}}',
+]);
 out.machine = {
-  hostCpu: os.cpus()[0]?.model, hostCpus: os.cpus().length, hostMemGb: Math.round(os.totalmem() / 2 ** 30),
-  hostOs: `${os.type()} ${os.release()}`, platform: config.platform, node: process.version,
-  docker: dv.stdout.trim(), dockerVm: di.stdout.trim(),
+  hostCpu: os.cpus()[0]?.model,
+  hostCpus: os.cpus().length,
+  hostMemGb: Math.round(os.totalmem() / 2 ** 30),
+  hostOs: `${os.type()} ${os.release()}`,
+  platform: config.platform,
+  node: process.version,
+  docker: dv.stdout.trim(),
+  dockerVm: di.stdout.trim(),
 };
 console.log('machine', out.machine);
 out.startLatency = await startLatency(15);
@@ -120,8 +180,17 @@ console.log('start latency', out.startLatency);
 out.compile = await compileTime(5);
 console.log('compile', out.compile);
 const p = await createProblem({
-  slug: `bench-${Date.now()}`, title: 'bench A+B', statement: '', timeLimitMs: 1000, memoryLimitMb: 64, outputLimitKb: 64,
-  checker: { mode: 'tokens' }, testcases: Array.from({ length: 5 }, (_, i) => ({ input: `${i} ${i}\n`, expected: `${2 * i}\n` })),
+  slug: `bench-${Date.now()}`,
+  title: 'bench A+B',
+  statement: '',
+  timeLimitMs: 1000,
+  memoryLimitMb: 64,
+  outputLimitKb: 64,
+  checker: { mode: 'tokens' },
+  testcases: Array.from({ length: 5 }, (_, i) => ({
+    input: `${i} ${i}\n`,
+    expected: `${2 * i}\n`,
+  })),
 });
 out.throughput = [];
 for (const w of [1, 2, 4]) {
@@ -131,14 +200,24 @@ for (const w of [1, 2, 4]) {
 }
 const t = performance.now();
 const suite = await runAttackSuite({});
-out.attackSuitePass = { attacks: suite.length, contained: suite.filter((r) => r.pass).length, seconds: Math.round((performance.now() - t) / 1000), concurrency: 3 };
+out.attackSuitePass = {
+  attacks: suite.length,
+  contained: suite.filter((r) => r.pass).length,
+  seconds: Math.round((performance.now() - t) / 1000),
+  concurrency: 3,
+};
 console.log('attack suite pass', out.attackSuitePass);
 
 const md = [
-  '# Benchmarks (generated by `npm run bench`)', '',
+  '# Benchmarks (generated by `npm run bench`)',
+  '',
   `Measured ${new Date().toISOString()}. Raw output below; nothing is estimated. Numbers are from ONE machine`,
-  'running Docker Desktop (a Linux VM), so absolute values will differ elsewhere; ratios are the interesting part.', '',
-  '```json', JSON.stringify(out, null, 2), '```', '',
+  'running Docker Desktop (a Linux VM), so absolute values will differ elsewhere; ratios are the interesting part.',
+  '',
+  '```json',
+  JSON.stringify(out, null, 2),
+  '```',
+  '',
 ];
 fs.writeFileSync(path.join(ROOT_DIR, 'docs', 'benchmarks.md'), md.join('\n'));
 console.log('written docs/benchmarks.md');

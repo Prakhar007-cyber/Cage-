@@ -68,7 +68,18 @@ export async function finalize(t: ClaimedTask, o: JudgeOutcome): Promise<boolean
         `INSERT INTO submission_results
            (submission_id, ord, verdict, cpu_ms, wall_ms, memory_kb, exit_code, signal, reruns, detail)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-        [t.submissionId, r.ord, r.verdict, r.cpuMs, r.wallMs, r.memoryKb, r.exitCode, r.signal, r.reruns, r.detail],
+        [
+          t.submissionId,
+          r.ord,
+          r.verdict,
+          r.cpuMs,
+          r.wallMs,
+          r.memoryKb,
+          r.exitCode,
+          r.signal,
+          r.reruns,
+          r.detail,
+        ],
       );
     }
     const s = await c.query<{ contest_id: number | null }>(
@@ -88,7 +99,10 @@ export async function finalize(t: ClaimedTask, o: JudgeOutcome): Promise<boolean
 }
 
 /** Infrastructure failure: back off and retry, or dead-letter after MAX_ATTEMPTS. */
-export async function retryOrDeadLetter(t: ClaimedTask, error: string): Promise<'queued' | 'dead' | 'stale'> {
+export async function retryOrDeadLetter(
+  t: ClaimedTask,
+  error: string,
+): Promise<'queued' | 'dead' | 'stale'> {
   return tx(async (c) => {
     const r = await c.query<{ state: 'queued' | 'dead' }>(
       `UPDATE tasks SET state = CASE WHEN attempts >= $4 THEN 'dead' ELSE 'queued' END,
@@ -114,7 +128,9 @@ async function markSubmission(c: Db, submissionId: number, state: 'queued' | 'de
       [submissionId],
     );
   } else {
-    await c.query(`UPDATE submissions SET status = 'queued' WHERE id = $1 AND status = 'running'`, [submissionId]);
+    await c.query(`UPDATE submissions SET status = 'queued' WHERE id = $1 AND status = 'running'`, [
+      submissionId,
+    ]);
   }
 }
 
@@ -137,6 +153,8 @@ export async function reap(): Promise<{ requeued: number; dead: number }> {
 }
 
 export async function queueDepth(db: Db = pool): Promise<number> {
-  const r = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM tasks WHERE state = 'queued'`);
+  const r = await db.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM tasks WHERE state = 'queued'`,
+  );
   return r.rows[0]?.n ?? 0;
 }

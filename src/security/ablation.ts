@@ -22,14 +22,43 @@ const LISTENER = 'cage-listener';
 async function setupNetwork(log: (m: string) => void): Promise<void> {
   await teardownNetwork();
   // --internal: Docker creates no route out of this network (no NAT, no gateway to the host LAN).
-  const net = await docker(['network', 'create', '--internal', '--label', 'cage=1', ABLATION_NETWORK]);
+  const net = await docker([
+    'network',
+    'create',
+    '--internal',
+    '--label',
+    'cage=1',
+    ABLATION_NETWORK,
+  ]);
   if (net.code !== 0) throw new Error(`cannot create ${ABLATION_NETWORK}: ${net.stderr}`);
   const expires = Math.floor(Date.now() / 1000) + 3 * 3600;
   const run = await docker([
-    'run', '-d', '--name', LISTENER, '--network', ABLATION_NETWORK, '--read-only', '--cap-drop', 'ALL',
-    '--security-opt', 'no-new-privileges', '--user', '65534:65534', '--memory', '64m', '--pids-limit', '16',
-    '--label', 'cage=1', '--label', 'cage.role=listener', '--label', `cage.expires=${expires}`,
-    'cage-python:1', 'python3', '/cage/listener.py',
+    'run',
+    '-d',
+    '--name',
+    LISTENER,
+    '--network',
+    ABLATION_NETWORK,
+    '--read-only',
+    '--cap-drop',
+    'ALL',
+    '--security-opt',
+    'no-new-privileges',
+    '--user',
+    '65534:65534',
+    '--memory',
+    '64m',
+    '--pids-limit',
+    '16',
+    '--label',
+    'cage=1',
+    '--label',
+    'cage.role=listener',
+    '--label',
+    `cage.expires=${expires}`,
+    'cage-python:1',
+    'python3',
+    '/cage/listener.py',
   ]);
   if (run.code !== 0) throw new Error(`cannot start listener: ${run.stderr}`);
   log(`network ablation target ready: ${LISTENER} on internal network ${ABLATION_NETWORK}`);
@@ -64,9 +93,14 @@ export function diffAgainstBaseline(baseline: AttackRow[], weakened: AttackRow[]
   };
 }
 
-export async function runAblation(opts: { only?: string; log: (m: string) => void }): Promise<boolean> {
+export async function runAblation(opts: {
+  only?: string;
+  log: (m: string) => void;
+}): Promise<boolean> {
   const { log } = opts;
-  const settings = (Object.keys(ABLATIONS) as AblationName[]).filter((s) => !opts.only || s === opts.only);
+  const settings = (Object.keys(ABLATIONS) as AblationName[]).filter(
+    (s) => !opts.only || s === opts.only,
+  );
   const started = Date.now();
   await setupNetwork(log);
   const results: AblationResult[] = [];
@@ -80,10 +114,20 @@ export async function runAblation(opts: { only?: string; log: (m: string) => voi
       log(`weakening only: ${setting}`);
       const rows = await runAttackSuite({ hardening: ABLATIONS[setting](HARDENED) });
       const d = diffAgainstBaseline(baseline, rows);
-      const r = { setting, newlySucceeded: d.escaped, otherChanges: d.other, hostHealthy: rows.every((x) => x.hostHealthy), ms: Date.now() - t };
+      const r = {
+        setting,
+        newlySucceeded: d.escaped,
+        otherChanges: d.other,
+        hostHealthy: rows.every((x) => x.hostHealthy),
+        ms: Date.now() - t,
+      };
       results.push(r);
-      log(`  -> ${r.newlySucceeded.map((x) => x.attack).join(', ') || 'no attack depends on this flag'}` +
-        (r.otherChanges.length ? ` | still contained but changed: ${r.otherChanges.map((x) => `${x.attack}(${x.actual})`).join(', ')}` : ''));
+      log(
+        `  -> ${r.newlySucceeded.map((x) => x.attack).join(', ') || 'no attack depends on this flag'}` +
+          (r.otherChanges.length
+            ? ` | still contained but changed: ${r.otherChanges.map((x) => `${x.attack}(${x.actual})`).join(', ')}`
+            : ''),
+      );
     }
   } finally {
     await teardownNetwork();
@@ -110,11 +154,14 @@ function renderReport(baseline: AttackRow[], results: AblationResult[], ms: numb
     const hits = r.newlySucceeded.map((x) => `\`${x.attack}\``).join('<br>');
     const other = r.otherChanges.map((x) => `${x.attack} → ${x.actual}`).join('<br>');
     const verdict = hits ? 'proven necessary' : 'no single-flag proof (defence in depth)';
-    lines.push(`| ${r.setting} | ${hits || '—'} | ${verdict} | ${other || '—'} | ${Math.round(r.ms / 1000)} s |`);
+    lines.push(
+      `| ${r.setting} | ${hits || '—'} | ${verdict} | ${other || '—'} | ${Math.round(r.ms / 1000)} s |`,
+    );
   }
   lines.push('', '## Evidence (first line printed by each successful attack)', '');
   for (const r of results) {
-    for (const x of r.newlySucceeded) lines.push(`- **${r.setting}** / ${x.attack}: ${x.detail || x.actual}`);
+    for (const x of r.newlySucceeded)
+      lines.push(`- **${r.setting}** / ${x.attack}: ${x.detail || x.actual}`);
   }
   lines.push('', `Host healthy after every run: ${results.every((r) => r.hostHealthy)}`, '');
   return lines.join('\n');

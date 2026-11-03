@@ -15,7 +15,13 @@ const problem: ProblemSpec = {
   ],
 };
 
-const opts = { provider: coldProvider, earlyStop: true, batchSize: 5, borderlineRerun: true, machineMultiplier: 1 };
+const opts = {
+  provider: coldProvider,
+  earlyStop: true,
+  batchSize: 5,
+  borderlineRerun: true,
+  machineMultiplier: 1,
+};
 
 const programs: Record<string, Record<string, string>> = {
   cpp: {
@@ -66,7 +72,10 @@ describe('custom checker', () => {
       'print("sum ok" if ok else "bad sum")',
       'sys.exit(0 if ok else 1)',
     ].join('\n');
-    const p: ProblemSpec = { ...problem, checker: { mode: 'custom', language: 'python', source: checker } };
+    const p: ProblemSpec = {
+      ...problem,
+      checker: { mode: 'custom', language: 'python', source: checker },
+    };
     const ac = await judge('python', 'a,b=map(int,input().split())\nprint(a+b)', p, opts);
     expect(ac.verdict).toBe('AC');
     const wa = await judge('python', 'print(7)', p, opts);

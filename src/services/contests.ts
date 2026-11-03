@@ -12,7 +12,12 @@ export const contestInput = z
     startsAt: z.coerce.date(),
     endsAt: z.coerce.date(),
     problems: z
-      .array(z.object({ problemId: z.number().int().positive(), label: z.string().regex(/^[A-Z][0-9]?$/) }))
+      .array(
+        z.object({
+          problemId: z.number().int().positive(),
+          label: z.string().regex(/^[A-Z][0-9]?$/),
+        }),
+      )
       .min(1)
       .max(26),
   })
@@ -34,16 +39,20 @@ async function problemsOf(id: number) {
   return r.rows.map((x) => ({ problemId: x.problem_id, label: x.label }));
 }
 
-const toApi = (r: ContestRow) => ({ id: r.id, title: r.title, startsAt: r.starts_at, endsAt: r.ends_at });
+const toApi = (r: ContestRow) => ({
+  id: r.id,
+  title: r.title,
+  startsAt: r.starts_at,
+  endsAt: r.ends_at,
+});
 
 async function writeProblems(c: import('pg').PoolClient, id: number, input: ContestInput) {
   await c.query('DELETE FROM contest_problems WHERE contest_id = $1', [id]);
   for (const p of input.problems) {
-    await c.query('INSERT INTO contest_problems (contest_id, problem_id, label) VALUES ($1,$2,$3)', [
-      id,
-      p.problemId,
-      p.label,
-    ]);
+    await c.query(
+      'INSERT INTO contest_problems (contest_id, problem_id, label) VALUES ($1,$2,$3)',
+      [id, p.problemId, p.label],
+    );
   }
 }
 
@@ -91,7 +100,12 @@ export async function deleteContest(id: number): Promise<boolean> {
 export async function leaderboard(contestId: number) {
   const contest = await getContest(contestId);
   if (!contest) return null;
-  const subs = await pool.query<{ user_id: string; problem_id: number; verdict: Verdict; created_at: Date }>(
+  const subs = await pool.query<{
+    user_id: string;
+    problem_id: number;
+    verdict: Verdict;
+    created_at: Date;
+  }>(
     `SELECT s.user_id, s.problem_id, s.verdict, s.created_at FROM submissions s
        JOIN contests c ON c.id = s.contest_id
       WHERE s.contest_id = $1 AND s.status IN ('done','dead') AND s.verdict IS NOT NULL
@@ -108,7 +122,12 @@ export async function leaderboard(contestId: number) {
     rows: computeLeaderboard(
       new Date(contest.startsAt),
       contest.problems,
-      subs.rows.map((s) => ({ userId: s.user_id, problemId: s.problem_id, verdict: s.verdict, createdAt: s.created_at })),
+      subs.rows.map((s) => ({
+        userId: s.user_id,
+        problemId: s.problem_id,
+        verdict: s.verdict,
+        createdAt: s.created_at,
+      })),
     ),
     generatedAt: new Date(),
   };

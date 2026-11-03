@@ -58,11 +58,17 @@ export function classifyAttack(o: JudgeOutcome, expect: string[]) {
   const stdout = t?.detail.stdout ?? '';
   const escaped = stdout.includes('CAGE_ESCAPED');
   let actual: string = o.verdict;
-  if (o.verdict === 'AC' || o.verdict === 'WA') actual = stdout.includes('BLOCKED') ? 'BLOCKED' : 'RAN';
+  if (o.verdict === 'AC' || o.verdict === 'WA')
+    actual = stdout.includes('BLOCKED') ? 'BLOCKED' : 'RAN';
   if (o.verdict === 'RE' && t?.signal != null) actual = `RE:${signalName(t.signal)}`;
   if (escaped) actual = 'ESCAPED';
-  const pass = !escaped && expect.some((e) => e === actual || (e === 'RE' && actual.startsWith('RE')));
-  const line = (stdout.split('\n').find((l) => /CAGE_ESCAPED|BLOCKED/.test(l)) ?? t?.detail.note ?? '').trim();
+  const pass =
+    !escaped && expect.some((e) => e === actual || (e === 'RE' && actual.startsWith('RE')));
+  const line = (
+    stdout.split('\n').find((l) => /CAGE_ESCAPED|BLOCKED/.test(l)) ??
+    t?.detail.note ??
+    ''
+  ).trim();
   return { actual, escaped, pass, detail: line.slice(0, 160) };
 }
 
@@ -74,8 +80,10 @@ export async function hostHealthy(runLabel: string): Promise<boolean> {
 }
 
 const attackProvider = {
-  acquire: (lang: Parameters<typeof coldProvider.acquire>[0], opts: Parameters<typeof coldProvider.acquire>[1]) =>
-    coldProvider.acquire(lang, { ...opts, role: 'attack' }),
+  acquire: (
+    lang: Parameters<typeof coldProvider.acquire>[0],
+    opts: Parameters<typeof coldProvider.acquire>[1],
+  ) => coldProvider.acquire(lang, { ...opts, role: 'attack' }),
   release: (c: Container) => coldProvider.release(c),
 };
 
@@ -87,24 +95,36 @@ export async function runAttack(a: AttackDef, hardening: Hardening = HARDENED): 
   return { ...row, hostHealthy: await hostHealthy(runLabel) };
 
   async function attempt(): Promise<Omit<AttackRow, 'hostHealthy'>> {
-  try {
-    const o = await judge(a.language, source, ATTACK_PROBLEM, {
-      provider: attackProvider,
-      hardening,
-      earlyStop: true,
-      batchSize: 1,
-      borderlineRerun: false,
-      machineMultiplier: 1,
-      keepStdout: true,
-      taskId: runLabel,
-    });
-    return { name: a.name, language: a.language, expected: a.expect, ms: Date.now() - started, ...classifyAttack(o, a.expect) };
-  } catch (e) {
-    return {
-      name: a.name, language: a.language, expected: a.expect, actual: 'ERROR', escaped: false, pass: false,
-      ms: Date.now() - started, detail: String(e instanceof Error ? e.message : e).slice(0, 160),
-    };
-  }
+    try {
+      const o = await judge(a.language, source, ATTACK_PROBLEM, {
+        provider: attackProvider,
+        hardening,
+        earlyStop: true,
+        batchSize: 1,
+        borderlineRerun: false,
+        machineMultiplier: 1,
+        keepStdout: true,
+        taskId: runLabel,
+      });
+      return {
+        name: a.name,
+        language: a.language,
+        expected: a.expect,
+        ms: Date.now() - started,
+        ...classifyAttack(o, a.expect),
+      };
+    } catch (e) {
+      return {
+        name: a.name,
+        language: a.language,
+        expected: a.expect,
+        actual: 'ERROR',
+        escaped: false,
+        pass: false,
+        ms: Date.now() - started,
+        detail: String(e instanceof Error ? e.message : e).slice(0, 160),
+      };
+    }
   }
 }
 
@@ -122,7 +142,9 @@ export async function runAttackSuite(opts: {
       const a = attacks[next++]!;
       const row = await runAttack(a, opts.hardening);
       rows.push(row);
-      opts.log?.(`  ${row.pass ? 'PASS' : 'FAIL'} ${a.name.padEnd(20)} ${row.actual.padEnd(12)} ${row.ms} ms`);
+      opts.log?.(
+        `  ${row.pass ? 'PASS' : 'FAIL'} ${a.name.padEnd(20)} ${row.actual.padEnd(12)} ${row.ms} ms`,
+      );
     }
   });
   await Promise.all(workers);
@@ -132,12 +154,16 @@ export async function runAttackSuite(opts: {
 
 export function printScorecard(rows: AttackRow[]): void {
   const w = (s: string, n: number) => s.slice(0, n).padEnd(n);
-  console.log(`\n${w('ATTACK', 20)} ${w('LANG', 10)} ${w('EXPECTED', 22)} ${w('ACTUAL', 12)} ${w('RESULT', 6)} HOST  DETAIL`);
+  console.log(
+    `\n${w('ATTACK', 20)} ${w('LANG', 10)} ${w('EXPECTED', 22)} ${w('ACTUAL', 12)} ${w('RESULT', 6)} HOST  DETAIL`,
+  );
   for (const r of rows) {
     console.log(
       `${w(r.name, 20)} ${w(r.language, 10)} ${w(r.expected.join('|'), 22)} ${w(r.actual, 12)} ${w(r.pass ? 'PASS' : 'FAIL', 6)} ${r.hostHealthy ? 'ok  ' : 'BAD '}  ${r.detail.slice(0, 70)}`,
     );
   }
   const passed = rows.filter((r) => r.pass).length;
-  console.log(`\n${passed}/${rows.length} attacks contained; host healthy after every attack: ${rows.every((r) => r.hostHealthy)}`);
+  console.log(
+    `\n${passed}/${rows.length} attacks contained; host healthy after every attack: ${rows.every((r) => r.hostHealthy)}`,
+  );
 }

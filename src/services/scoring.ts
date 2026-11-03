@@ -66,14 +66,20 @@ export function computeLeaderboard(
     return {
       userId,
       solved: cells.length,
-      penalty: cells.reduce((sum, c) => sum + c.solvedAtMin! + PENALTY_PER_REJECT_MIN * c.rejected, 0),
+      penalty: cells.reduce(
+        (sum, c) => sum + c.solvedAtMin! + PENALTY_PER_REJECT_MIN * c.rejected,
+        0,
+      ),
       lastAc: u.lastAc,
       problems: u.cells,
     };
   });
   rows.sort(
     (a, b) =>
-      b.solved - a.solved || a.penalty - b.penalty || a.lastAc - b.lastAc || a.userId.localeCompare(b.userId),
+      b.solved - a.solved ||
+      a.penalty - b.penalty ||
+      a.lastAc - b.lastAc ||
+      a.userId.localeCompare(b.userId),
   );
   let rank = 0;
   return rows.map((r, i) => {

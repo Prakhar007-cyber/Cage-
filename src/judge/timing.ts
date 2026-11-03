@@ -13,9 +13,10 @@ import type { Language } from '../languages';
 export const BORDERLINE_LOW = 0.7;
 export const BORDERLINE_HIGH = 1.3;
 export const BORDERLINE_SAMPLES = 3;
-/** CPU time the reference CPU program takes on the reference machine (by definition). */
-export const REFERENCE_CPU_MS = 1000;
-export const REFERENCE_MEM_MS = 1000;
+/** Median CPU times of reference/cpu.cpp and mem.cpp on the reference machine (the dev laptop,
+ *  Docker Desktop, measured with `cage calibrate --runs 9` on an idle machine). */
+export const REFERENCE_CPU_MS = 674;
+export const REFERENCE_MEM_MS = 228;
 
 export function effectiveCpuLimitMs(problemMs: number, lang: Language, machineMultiplier: number) {
   return Math.round(problemMs * lang.timeMultiplier * machineMultiplier);

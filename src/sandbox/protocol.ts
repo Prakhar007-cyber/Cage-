@@ -47,7 +47,8 @@ export function newNonce(): string {
 }
 
 const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64');
-const unb64 = (s: unknown) => (typeof s === 'string' ? Buffer.from(s, 'base64').toString('utf8') : '');
+const unb64 = (s: unknown) =>
+  typeof s === 'string' ? Buffer.from(s, 'base64').toString('utf8') : '';
 
 export function buildRequest(nonce: string, req: BatchRequest): string {
   const files: Record<string, string> = {};
@@ -94,7 +95,8 @@ export function parseResponse(stdout: string, nonce: string): RunResult[] | null
   return (parsed.results ?? []).map((r) => {
     const num = (k: string) => (typeof r[k] === 'number' ? (r[k] as number) : 0);
     const waitCpuMs = Math.round((num('cpu_user') + num('cpu_sys')) * 1000);
-    const cgroupCpuMs = typeof r.cgroup_cpu === 'number' && r.cgroup_cpu >= 0 ? Math.round(r.cgroup_cpu * 1000) : -1;
+    const cgroupCpuMs =
+      typeof r.cgroup_cpu === 'number' && r.cgroup_cpu >= 0 ? Math.round(r.cgroup_cpu * 1000) : -1;
     return {
       id: String(r.id),
       exitCode: typeof r.exit_code === 'number' ? r.exit_code : null,

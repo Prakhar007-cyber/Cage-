@@ -9,7 +9,9 @@ import { pool } from './db';
 import { startBackground } from './main';
 
 const bg = await startBackground({ workers: config.workers, log: (m) => console.log(m) });
-console.log(`[workerMain ${process.pid}] ${config.workers} worker(s) running (pool=${config.pool.enabled})`);
+console.log(
+  `[workerMain ${process.pid}] ${config.workers} worker(s) running (pool=${config.pool.enabled})`,
+);
 
 let stopping = false;
 async function shutdown(sig: string) {

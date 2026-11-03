@@ -66,7 +66,13 @@ export interface TestResult {
   exitCode: number | null;
   signal: number | null;
   reruns: number;
-  detail: { stderr?: string; stdout?: string; check?: CheckResult; note?: string; cpuSamples?: number[] };
+  detail: {
+    stderr?: string;
+    stdout?: string;
+    check?: CheckResult;
+    note?: string;
+    cpuSamples?: number[];
+  };
 }
 
 export interface JudgeOutcome {
@@ -118,7 +124,11 @@ export async function judge(
     ...(opts.hardening ? { hardening: opts.hardening } : {}),
     taskId: opts.taskId,
     // Expiry label for the janitor: worst case is every test hitting the wall limit 3 times.
-    lifetimeS: Math.ceil(120 + COMPILE_LIMITS.wallMs / 1000 + problem.testcases.length * 3 * wallLimitSeconds(cpuLimitMs)),
+    lifetimeS: Math.ceil(
+      120 +
+        COMPILE_LIMITS.wallMs / 1000 +
+        problem.testcases.length * 3 * wallLimitSeconds(cpuLimitMs),
+    ),
   });
   outcome.meta.warmStart = c.warm;
   let checker: Container | null = null;
@@ -161,7 +171,11 @@ export async function judge(
         const t = batch.find((x) => String(x.ord) === r.id)!;
         let reruns = 0;
         let samples: number[] | undefined;
-        if (opts.borderlineRerun && isBorderline(r.cpuMs, cpuLimitMs) && classifyRun(r, limits, lang.oomMarkers) !== 'MLE') {
+        if (
+          opts.borderlineRerun &&
+          isBorderline(r.cpuMs, cpuLimitMs) &&
+          classifyRun(r, limits, lang.oomMarkers) !== 'MLE'
+        ) {
           samples = [r.cpuMs];
           for (let k = 1; k < BORDERLINE_SAMPLES; k++) {
             const [again] = await execBatch(c, { runs: [spec(t)], stopOnFailure: true });
@@ -174,11 +188,18 @@ export async function judge(
         }
         pending.push({ t, r, reruns, ...(samples ? { samples } : {}) });
       }
-      const checks = await runCheckers(problem.checker, pending, opts, () => checker, (x) => (checker = x));
+      const checks = await runCheckers(
+        problem.checker,
+        pending,
+        opts,
+        () => checker,
+        (x) => (checker = x),
+      );
       for (const [idx, p] of pending.entries()) {
         const runVerdict = classifyRun(p.r, limits, lang.oomMarkers);
         const check = checks[idx];
-        const verdict: Verdict = runVerdict === 'OK' ? (check?.ok ? 'AC' : check?.checkerError ? 'IE' : 'WA') : runVerdict;
+        const verdict: Verdict =
+          runVerdict === 'OK' ? (check?.ok ? 'AC' : check?.checkerError ? 'IE' : 'WA') : runVerdict;
         outcome.results.push({
           ord: p.t.ord,
           verdict,
@@ -210,5 +231,15 @@ export async function judge(
 }
 
 function blankResult(ord: number, verdict: Verdict, note: string): TestResult {
-  return { ord, verdict, cpuMs: 0, wallMs: 0, memoryKb: 0, exitCode: null, signal: null, reruns: 0, detail: { note } };
+  return {
+    ord,
+    verdict,
+    cpuMs: 0,
+    wallMs: 0,
+    memoryKb: 0,
+    exitCode: null,
+    signal: null,
+    reruns: 0,
+    detail: { note },
+  };
 }

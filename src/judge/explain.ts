@@ -74,14 +74,20 @@ export function explainTest(t: ExplainInput['results'][number], input: ExplainIn
     case 'WA': {
       const d = t.detail.check?.diff;
       const msg = t.detail.check?.message ? ` Checker says: ${t.detail.check.message}.` : '';
-      const where = d ? ` First difference at line ${d.line}: expected "${d.expected}", got "${d.got}".` : '';
+      const where = d
+        ? ` First difference at line ${d.line}: expected "${d.expected}", got "${d.got}".`
+        : '';
       return {
         text: `Wrong answer: the program finished normally but its output was judged incorrect.${where}${msg}`,
         hint: 'Check edge cases (empty input, maximum values, overflow) and the exact output format.',
       };
     }
     case 'TLE': {
-      if (t.detail.note) return { text: `Time limit exceeded: ${t.detail.note}.`, hint: 'The judge had to stop the whole sandbox from outside.' };
+      if (t.detail.note)
+        return {
+          text: `Time limit exceeded: ${t.detail.note}.`,
+          hint: 'The judge had to stop the whole sandbox from outside.',
+        };
       const blocked = t.cpuMs < input.cpuLimitMs * 0.5;
       return blocked
         ? {
@@ -104,9 +110,17 @@ export function explainTest(t: ExplainInput['results'][number], input: ExplainIn
         hint: 'Remove debug printing, or check for a loop that prints forever.',
       };
     case 'RE': {
-      if (t.detail.note) return { text: `Runtime error: ${t.detail.note}.`, hint: 'Do not signal or interfere with other processes.' };
-      const why = sig ? (SIGNAL_TEXT[sig] ?? `terminated by ${sig}`) : `exited with code ${t.exitCode}`;
-      const err = t.detail.stderr ? ` Last stderr: ${t.detail.stderr.trim().split('\n').slice(-3).join(' | ').slice(0, 300)}` : '';
+      if (t.detail.note)
+        return {
+          text: `Runtime error: ${t.detail.note}.`,
+          hint: 'Do not signal or interfere with other processes.',
+        };
+      const why = sig
+        ? (SIGNAL_TEXT[sig] ?? `terminated by ${sig}`)
+        : `exited with code ${t.exitCode}`;
+      const err = t.detail.stderr
+        ? ` Last stderr: ${t.detail.stderr.trim().split('\n').slice(-3).join(' | ').slice(0, 300)}`
+        : '';
       const hint =
         sig === 'SIGSEGV'
           ? 'Typical causes: out-of-bounds array index, null pointer, or very deep recursion (stack overflow).'
@@ -116,7 +130,10 @@ export function explainTest(t: ExplainInput['results'][number], input: ExplainIn
       return { text: `Runtime error: ${why}.${err}`, hint };
     }
     case 'IE':
-      return { text: 'Internal error: the judge could not evaluate this test (not your fault).', hint: 'Resubmit; if it repeats, report it.' };
+      return {
+        text: 'Internal error: the judge could not evaluate this test (not your fault).',
+        hint: 'Resubmit; if it repeats, report it.',
+      };
     case 'CE':
       return { text: 'Compilation error.' };
   }
@@ -129,7 +146,11 @@ export function explain(input: ExplainInput): Explanation {
       tests: [],
     };
   }
-  const tests = input.results.map((t) => ({ ord: t.ord, verdict: t.verdict, ...explainTest(t, input) }));
+  const tests = input.results.map((t) => ({
+    ord: t.ord,
+    verdict: t.verdict,
+    ...explainTest(t, input),
+  }));
   const failing = tests.find((t) => t.verdict !== 'AC');
   const summary = failing
     ? `${input.verdict} on test ${failing.ord}: ${failing.text}`

@@ -65,9 +65,12 @@ export class Worker {
 
   async process(task: ClaimedTask): Promise<void> {
     // Heartbeat: renew the lease at a third of its length so one missed beat is not fatal.
-    const beat = setInterval(() => {
-      renewLease(task).catch(() => undefined);
-    }, Math.max(1000, config.leaseMs / 3));
+    const beat = setInterval(
+      () => {
+        renewLease(task).catch(() => undefined);
+      },
+      Math.max(1000, config.leaseMs / 3),
+    );
     try {
       const s = await pool.query<{ problem_id: number; language: string; source: string }>(
         'SELECT problem_id, language, source FROM submissions WHERE id = $1',
@@ -89,7 +92,9 @@ export class Worker {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       const state = await retryOrDeadLetter(task, msg).catch(() => 'stale');
-      this.log(`task ${task.id} failed (${e instanceof InfraError ? 'infra' : 'error'}): ${msg} -> ${state}`);
+      this.log(
+        `task ${task.id} failed (${e instanceof InfraError ? 'infra' : 'error'}): ${msg} -> ${state}`,
+      );
     } finally {
       clearInterval(beat);
     }

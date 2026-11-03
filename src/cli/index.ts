@@ -5,7 +5,7 @@
  *   cage submit <problemId> <file> [--lang cpp|python|javascript] [--user u] [--contest id]
  *   cage status <submissionId>         cage explain <submissionId>
  *   cage attack [--only name]          cage ablate [--only setting]
- *   cage calibrate [--runs 7]          cage stability <submissionId> [--runs 200] [--mode both|on|off]
+ *   cage calibrate [--runs 7]          cage stability <submissionId> [--runs 200] [--mode both|on|off] [--parallel 1]
  *   cage bench                         cage janitor
  *
  * submit talks to the HTTP API (so it goes through validation, rate limits, idempotency);
@@ -27,7 +27,12 @@ const flag = (name: string, def?: string) => {
 };
 const positional = rest.filter((a, i) => !a.startsWith('--') && !rest[i - 1]?.startsWith('--'));
 const api = process.env.CAGE_URL ?? `http://localhost:${config.port}`;
-const EXT: Record<string, string> = { '.cpp': 'cpp', '.cc': 'cpp', '.py': 'python', '.js': 'javascript' };
+const EXT: Record<string, string> = {
+  '.cpp': 'cpp',
+  '.cc': 'cpp',
+  '.py': 'python',
+  '.js': 'javascript',
+};
 
 async function main(): Promise<number> {
   switch (cmd) {
@@ -47,7 +52,11 @@ async function main(): Promise<number> {
       const contest = flag('contest');
       const res = await fetch(`${api}/submissions`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-user-id': flag('user', 'cli')!, 'idempotency-key': randomUUID() },
+        headers: {
+          'content-type': 'application/json',
+          'x-user-id': flag('user', 'cli')!,
+          'idempotency-key': randomUUID(),
+        },
         body: JSON.stringify({
           problemId: Number(problemId),
           language,
@@ -63,13 +72,21 @@ async function main(): Promise<number> {
       const s = await getSubmission(Number(positional[0]));
       if (!s) throw new Error('submission not found');
       if (cmd === 'status') {
-        console.log(`#${s.id} ${s.language} problem ${s.problemId}: ${s.status} ${s.verdict ?? ''} ${s.timeMs ?? '-'} ms ${s.memoryKb ?? '-'} KB`);
-        for (const r of s.results) console.log(`  test ${r.ord}: ${r.verdict} cpu=${r.cpuMs}ms wall=${r.wallMs}ms mem=${r.memoryKb}KB${r.reruns ? ` reruns=${r.reruns}` : ''}`);
+        console.log(
+          `#${s.id} ${s.language} problem ${s.problemId}: ${s.status} ${s.verdict ?? ''} ${s.timeMs ?? '-'} ms ${s.memoryKb ?? '-'} KB`,
+        );
+        for (const r of s.results)
+          console.log(
+            `  test ${r.ord}: ${r.verdict} cpu=${r.cpuMs}ms wall=${r.wallMs}ms mem=${r.memoryKb}KB${r.reruns ? ` reruns=${r.reruns}` : ''}`,
+          );
       } else if (!s.explanation) {
         console.log(`#${s.id} is ${s.status}; no verdict yet.`);
       } else {
         console.log(`#${s.id}: ${s.explanation.summary}\n`);
-        for (const t of s.explanation.tests) console.log(`test ${t.ord} [${t.verdict}] ${t.text}${t.hint ? `\n    hint: ${t.hint}` : ''}`);
+        for (const t of s.explanation.tests)
+          console.log(
+            `test ${t.ord} [${t.verdict}] ${t.text}${t.hint ? `\n    hint: ${t.hint}` : ''}`,
+          );
       }
       return 0;
     }
@@ -90,11 +107,22 @@ async function main(): Promise<number> {
     }
     case 'stability': {
       const { stability } = await import('./stability');
-      await stability(Number(positional[0]), Number(flag('runs', '200')), (flag('mode', 'both') as 'both' | 'on' | 'off'));
+      await stability(
+        Number(positional[0]),
+        Number(flag('runs', '200')),
+        flag('mode', 'both') as 'both' | 'on' | 'off',
+        Number(flag('parallel', '1')),
+      );
       return 0;
     }
     case 'bench':
-      return spawnSync(process.execPath, ['--import', 'tsx', path.join(ROOT_DIR, 'scripts', 'bench.ts')], { stdio: 'inherit' }).status ?? 1;
+      return (
+        spawnSync(
+          process.execPath,
+          ['--import', 'tsx', path.join(ROOT_DIR, 'scripts', 'bench.ts')],
+          { stdio: 'inherit' },
+        ).status ?? 1
+      );
     case 'janitor':
       console.log(`removed ${await sweepOrphans()} orphan container(s)`);
       return 0;

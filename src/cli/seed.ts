@@ -39,7 +39,8 @@ const demo: ProblemInput[] = [
   {
     slug: 'spin',
     title: 'Spin (timing experiments)',
-    statement: 'Read n, run a fixed busy loop of n iterations, print "done". Used by `cage stability`.',
+    statement:
+      'Read n, run a fixed busy loop of n iterations, print "done". Used by `cage stability`.',
     timeLimitMs: 1000,
     memoryLimitMb: 64,
     outputLimitKb: 64,
@@ -51,7 +52,9 @@ const demo: ProblemInput[] = [
 export async function seed(): Promise<void> {
   const ids: Record<string, number> = {};
   for (const p of demo) {
-    const existing = await pool.query<{ id: number }>('SELECT id FROM problems WHERE slug = $1', [p.slug]);
+    const existing = await pool.query<{ id: number }>('SELECT id FROM problems WHERE slug = $1', [
+      p.slug,
+    ]);
     ids[p.slug] = existing.rows[0]?.id ?? (await createProblem(p)).id;
     console.log(`problem ${p.slug} -> id ${ids[p.slug]}`);
   }

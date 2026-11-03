@@ -28,9 +28,16 @@ export async function startBackground(opts: { workers: number; log?: (m: string)
   const timers = [
     setInterval(() => {
       reap()
-        .then((r) => (r.requeued || r.dead) && log(`[reaper] requeued ${r.requeued}, dead-lettered ${r.dead}`))
+        .then(
+          (r) =>
+            (r.requeued || r.dead) &&
+            log(`[reaper] requeued ${r.requeued}, dead-lettered ${r.dead}`),
+        )
         .catch((e) => log(`[reaper] ${String(e)}`));
-      if (warm) queueDepth().then((d) => warm!.resize(d)).catch(() => undefined);
+      if (warm)
+        queueDepth()
+          .then((d) => warm!.resize(d))
+          .catch(() => undefined);
     }, config.reaperIntervalMs),
     setInterval(() => {
       sweepOrphans()
@@ -60,7 +67,9 @@ if (isEntry) {
     console.log(`Cage API on http://localhost:${config.port} (${config.platform})`),
   );
   const bg = await startBackground({ workers: config.workers, log: (m) => console.log(m) });
-  console.log(`${config.workers} worker(s) started, warm pool ${config.pool.enabled ? 'on' : 'off'}`);
+  console.log(
+    `${config.workers} worker(s) started, warm pool ${config.pool.enabled ? 'on' : 'off'}`,
+  );
   let stopping = false;
   const shutdown = async (sig: string) => {
     if (stopping) return;

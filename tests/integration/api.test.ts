@@ -43,20 +43,34 @@ describe('API', () => {
   });
 
   it('full flow: problem, contest, idempotent submit, judge, SSE leaderboard', async () => {
-    const p = await (await json('POST', '/problems', {
-      slug: `api-${Date.now()}`, title: 'Sum', timeLimitMs: 1000, memoryLimitMb: 64,
-      testcases: [{ input: '2 3\n', expected: '5\n' }, { input: '4 4\n', expected: '8\n' }],
-    })).json();
+    const p = await (
+      await json('POST', '/problems', {
+        slug: `api-${Date.now()}`,
+        title: 'Sum',
+        timeLimitMs: 1000,
+        memoryLimitMb: 64,
+        testcases: [
+          { input: '2 3\n', expected: '5\n' },
+          { input: '4 4\n', expected: '8\n' },
+        ],
+      })
+    ).json();
     expect(p.testcaseCount).toBe(2);
-    const contest = await (await json('POST', '/contests', {
-      title: 'Live', startsAt: new Date(Date.now() - 60_000).toISOString(),
-      endsAt: new Date(Date.now() + 3600_000).toISOString(), problems: [{ problemId: p.id, label: 'A' }],
-    })).json();
+    const contest = await (
+      await json('POST', '/contests', {
+        title: 'Live',
+        startsAt: new Date(Date.now() - 60_000).toISOString(),
+        endsAt: new Date(Date.now() + 3600_000).toISOString(),
+        problems: [{ problemId: p.id, label: 'A' }],
+      })
+    ).json();
 
     // Subscribe to the SSE stream before submitting.
     const events: string[] = [];
     const ctrl = new AbortController();
-    const stream = await fetch(`${base}/contests/${contest.id}/leaderboard/stream`, { signal: ctrl.signal });
+    const stream = await fetch(`${base}/contests/${contest.id}/leaderboard/stream`, {
+      signal: ctrl.signal,
+    });
     const reader = stream.body!.getReader();
     const pump = (async () => {
       try {
@@ -65,11 +79,17 @@ describe('API', () => {
           if (done) break;
           events.push(new TextDecoder().decode(value));
         }
-      } catch { /* aborted */ }
+      } catch {
+        /* aborted */
+      }
     })();
 
-    const body = { problemId: p.id, language: 'cpp', contestId: contest.id,
-      source: '#include <iostream>\nint main(){int a,b;std::cin>>a>>b;std::cout<<a+b;}' };
+    const body = {
+      problemId: p.id,
+      language: 'cpp',
+      contestId: contest.id,
+      source: '#include <iostream>\nint main(){int a,b;std::cin>>a>>b;std::cout<<a+b;}',
+    };
     const key = { 'idempotency-key': `idem-${Date.now()}` };
     const first = await json('POST', '/submissions', body, key);
     const sub = await first.json();

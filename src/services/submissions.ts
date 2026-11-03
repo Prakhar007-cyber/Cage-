@@ -14,7 +14,10 @@ import { enqueue, queueDepth } from '../queue/tasks';
 export const submitInput = z.object({
   problemId: z.number().int().positive(),
   language: z.enum(Object.keys(LANGUAGES) as [string, ...string[]]),
-  source: z.string().min(1).max(64 * 1024),
+  source: z
+    .string()
+    .min(1)
+    .max(64 * 1024),
   contestId: z.number().int().positive().optional(),
 });
 export type SubmitInput = z.infer<typeof submitInput>;
@@ -48,7 +51,14 @@ export async function createSubmission(user: string, input: SubmitInput, idempot
       `INSERT INTO submissions (user_id, problem_id, contest_id, language, source, idempotency_key)
        VALUES ($1,$2,$3,$4,$5,$6)
        ON CONFLICT (user_id, idempotency_key) DO NOTHING RETURNING id`,
-      [user, input.problemId, input.contestId ?? null, input.language, input.source, idempotencyKey ?? null],
+      [
+        user,
+        input.problemId,
+        input.contestId ?? null,
+        input.language,
+        input.source,
+        idempotencyKey ?? null,
+      ],
     );
     const row = r.rows[0];
     if (!row) {
@@ -60,7 +70,11 @@ export async function createSubmission(user: string, input: SubmitInput, idempot
   });
 }
 
-async function findByKey(user: string, key: string, db: typeof pool | import('pg').PoolClient = pool) {
+async function findByKey(
+  user: string,
+  key: string,
+  db: typeof pool | import('pg').PoolClient = pool,
+) {
   const r = await db.query<{ id: number }>(
     'SELECT id FROM submissions WHERE user_id = $1 AND idempotency_key = $2',
     [user, key],
@@ -133,10 +147,21 @@ export async function getSubmission(id: number) {
         results,
       })
     : null;
-  return { ...summary(row), compileOutput: row.compile_output, meta: row.meta, results, explanation };
+  return {
+    ...summary(row),
+    compileOutput: row.compile_output,
+    meta: row.meta,
+    results,
+    explanation,
+  };
 }
 
-export async function listSubmissions(f: { userId?: string; problemId?: number; contestId?: number; limit: number }) {
+export async function listSubmissions(f: {
+  userId?: string;
+  problemId?: number;
+  contestId?: number;
+  limit: number;
+}) {
   const r = await pool.query<SubmissionRow>(
     `SELECT s.*, 0 AS output_limit_kb FROM submissions s
       WHERE ($1::text IS NULL OR s.user_id = $1) AND ($2::bigint IS NULL OR s.problem_id = $2)

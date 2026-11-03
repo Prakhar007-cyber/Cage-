@@ -18,7 +18,13 @@ import {
   randomSandboxUid,
   type Hardening,
 } from './hardening';
-import { buildRequest, newNonce, parseResponse, type BatchRequest, type RunResult } from './protocol';
+import {
+  buildRequest,
+  newNonce,
+  parseResponse,
+  type BatchRequest,
+  type RunResult,
+} from './protocol';
 
 export interface Container {
   id: string;
@@ -92,7 +98,10 @@ export async function execBatch(c: Container, req: BatchRequest): Promise<RunRes
   const nonce = newNonce();
   const input = buildRequest(nonce, req);
   const wallSum = req.runs.reduce((s, r) => s + r.wallLimitS, 0);
-  const outSum = req.runs.reduce((s, r) => s + r.outputLimitBytes + (r.stderrLimitBytes ?? 8192), 0);
+  const outSum = req.runs.reduce(
+    (s, r) => s + r.outputLimitBytes + (r.stderrLimitBytes ?? 8192),
+    0,
+  );
   // Host backstop: the supervisor enforces wall limits itself; this only fires if it cannot.
   const timeoutMs = (wallSum + 10) * 1000;
   const r = await docker(buildExecArgs(c.id), {
@@ -107,7 +116,9 @@ export async function execBatch(c: Container, req: BatchRequest): Promise<RunRes
   const results = parseResponse(r.stdout, nonce);
   if (results) return results;
   if (!(await isRunning(c))) {
-    throw new InfraError(`container ${c.name} is gone (exec exit ${r.code}): ${r.stderr.trim().slice(0, 300)}`);
+    throw new InfraError(
+      `container ${c.name} is gone (exec exit ${r.code}): ${r.stderr.trim().slice(0, 300)}`,
+    );
   }
   throw new SupervisorLostError(`supervisor exited without a result (exit ${r.code})`);
 }
@@ -135,4 +146,3 @@ export const coldProvider: SandboxProvider = {
   acquire: (lang, opts) => startContainer(lang, opts),
   release: (c) => destroyContainer(c),
 };
-

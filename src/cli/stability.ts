@@ -12,10 +12,22 @@ import path from 'node:path';
 import { config, ROOT_DIR } from '../config';
 import { pool } from '../db';
 import { judge, type JudgeOutcome } from '../judge/judge';
-import { computeCalibration, isBorderline, loadMachineMultiplier, median, stddev } from '../judge/timing';
+import {
+  computeCalibration,
+  isBorderline,
+  loadMachineMultiplier,
+  median,
+  stddev,
+} from '../judge/timing';
 import { getLanguage } from '../languages';
 import { WarmPool } from '../sandbox/pool';
-import { coldProvider, execBatch, setMemory, startContainer, destroyContainer } from '../sandbox/sandbox';
+import {
+  coldProvider,
+  execBatch,
+  setMemory,
+  startContainer,
+  destroyContainer,
+} from '../sandbox/sandbox';
 import { loadProblemSpec } from '../services/problems';
 
 export async function calibrate(runs: number): Promise<void> {
@@ -27,16 +39,27 @@ export async function calibrate(runs: number): Promise<void> {
       files: { 'cpu.cpp': src('cpu.cpp'), 'mem.cpp': src('mem.cpp') },
       stopOnFailure: true,
       runs: ['cpu', 'mem'].map((n) => ({
-        id: n, cmd: ['g++', '-O2', '-o', n, `${n}.cpp`], stdin: '', cpuKillS: 30, wallLimitS: 60, outputLimitBytes: 65536,
+        id: n,
+        cmd: ['g++', '-O2', '-o', n, `${n}.cpp`],
+        stdin: '',
+        cpuKillS: 30,
+        wallLimitS: 60,
+        outputLimitBytes: 65536,
       })),
     });
-    if (build.some((b) => b.exitCode !== 0)) throw new Error(`reference build failed: ${build.map((b) => b.stderr).join('\n')}`);
+    if (build.some((b) => b.exitCode !== 0))
+      throw new Error(`reference build failed: ${build.map((b) => b.stderr).join('\n')}`);
     await setMemory(c, 256);
     const measure = async (bin: string) => {
       const res = await execBatch(c, {
         stopOnFailure: true,
         runs: Array.from({ length: runs }, (_, i) => ({
-          id: `${bin}${i}`, cmd: [`./${bin}`], stdin: '', cpuKillS: 20, wallLimitS: 40, outputLimitBytes: 4096,
+          id: `${bin}${i}`,
+          cmd: [`./${bin}`],
+          stdin: '',
+          cpuKillS: 20,
+          wallLimitS: 40,
+          outputLimitBytes: 4096,
         })),
       });
       return res.map((r) => r.cpuMs);
@@ -50,10 +73,18 @@ export async function calibrate(runs: number): Promise<void> {
       [config.host, cal.multiplier, cal.noiseCv, { cpu, mem, ...cal }],
     );
     console.log(`host ${config.host} (${config.platform}), ${runs} runs each`);
-    console.log(`cpu probe ms: ${cpu.join(', ')}  median ${median(cpu)}  stddev ${stddev(cpu).toFixed(1)}`);
-    console.log(`mem probe ms: ${mem.join(', ')}  median ${median(mem)}  stddev ${stddev(mem).toFixed(1)}`);
-    console.log(`speed ratios vs reference: cpu ${cal.cpuRatio.toFixed(3)}, mem ${cal.memRatio.toFixed(3)}`);
-    console.log(`=> time-limit multiplier ${cal.multiplier} (noise CV ${(cal.noiseCv * 100).toFixed(2)} %) stored`);
+    console.log(
+      `cpu probe ms: ${cpu.join(', ')}  median ${median(cpu)}  stddev ${stddev(cpu).toFixed(1)}`,
+    );
+    console.log(
+      `mem probe ms: ${mem.join(', ')}  median ${median(mem)}  stddev ${stddev(mem).toFixed(1)}`,
+    );
+    console.log(
+      `speed ratios vs reference: cpu ${cal.cpuRatio.toFixed(3)}, mem ${cal.memRatio.toFixed(3)}`,
+    );
+    console.log(
+      `=> time-limit multiplier ${cal.multiplier} (noise CV ${(cal.noiseCv * 100).toFixed(2)} %) stored`,
+    );
   } finally {
     await destroyContainer(c);
   }
@@ -78,7 +109,8 @@ function summarize(mode: 'on' | 'off', outs: JudgeOutcome[]): ModeStats {
     mode,
     verdicts,
     flipRate: 1 - majority / outs.length,
-    nearLimitRuns: raw.filter((ts, i) => ts.some((t) => isBorderline(t, outs[i]!.meta.cpuLimitMs))).length,
+    nearLimitRuns: raw.filter((ts, i) => ts.some((t) => isBorderline(t, outs[i]!.meta.cpuLimitMs)))
+      .length,
     timeMs: {
       mean: Math.round(times.reduce((a, b) => a + b, 0) / times.length),
       stddev: Math.round(stddev(times)),
@@ -89,7 +121,12 @@ function summarize(mode: 'on' | 'off', outs: JudgeOutcome[]): ModeStats {
   };
 }
 
-export async function stability(submissionId: number, runs: number, mode: 'both' | 'on' | 'off', parallel = 4) {
+export async function stability(
+  submissionId: number,
+  runs: number,
+  mode: 'both' | 'on' | 'off',
+  parallel = 1,
+) {
   const s = await pool.query<{ problem_id: number; language: string; source: string }>(
     'SELECT problem_id, language, source FROM submissions WHERE id = $1',
     [submissionId],
@@ -114,7 +151,10 @@ export async function stability(submissionId: number, runs: number, mode: 'both'
             outs.push(
               await judge(sub.language, sub.source, problem, {
                 provider: warm.size()[sub.language] ? warm : coldProvider,
-                earlyStop: true, batchSize: config.batchSize, borderlineRerun: m === 'on', machineMultiplier: multiplier,
+                earlyStop: true,
+                batchSize: config.batchSize,
+                borderlineRerun: m === 'on',
+                machineMultiplier: multiplier,
               }),
             );
             if (outs.length % 25 === 0) console.log(`  [borderline ${m}] ${outs.length}/${runs}`);
@@ -123,20 +163,29 @@ export async function stability(submissionId: number, runs: number, mode: 'both'
       );
       const st = summarize(m, outs);
       stats.push(st);
-      console.log(`borderline re-run ${m.toUpperCase()}: ${JSON.stringify(st.verdicts)} flip rate ${(st.flipRate * 100).toFixed(1)} % ` +
-        `(${Math.round(st.flipRate * runs)}/${runs}), near-limit runs ${st.nearLimitRuns}, CPU ${st.timeMs.mean}±${st.timeMs.stddev} ms ` +
-        `[${st.timeMs.min}..${st.timeMs.max}], ${((Date.now() - started) / 1000).toFixed(0)} s`);
+      console.log(
+        `borderline re-run ${m.toUpperCase()}: ${JSON.stringify(st.verdicts)} flip rate ${(st.flipRate * 100).toFixed(1)} % ` +
+          `(${Math.round(st.flipRate * runs)}/${runs}), near-limit runs ${st.nearLimitRuns}, CPU ${st.timeMs.mean}±${st.timeMs.stddev} ms ` +
+          `[${st.timeMs.min}..${st.timeMs.max}], ${((Date.now() - started) / 1000).toFixed(0)} s`,
+      );
     }
   } finally {
     await warm.drain();
   }
   const md = [
-    `# Verdict stability: submission ${submissionId} (generated by \`cage stability\`)`, '',
-    `${new Date().toISOString()}, ${config.platform}, ${runs} judgings per mode, ${parallel} in parallel, limit ${problem.timeLimitMs} ms x multiplier ${multiplier}.`, '',
+    `# Verdict stability: submission ${submissionId} (generated by \`cage stability\`)`,
+    '',
+    `${new Date().toISOString()}, ${config.platform}, ${runs} judgings per mode, ${parallel} in parallel, limit ${problem.timeLimitMs} ms x multiplier ${multiplier}.`,
+    '',
     '| Borderline re-run | Verdicts | Flip rate | Runs with a test in 70–130 % band | CPU mean ± sd (min..max) | Extra re-runs |',
     '|---|---|---|---|---|---|',
-    ...stats.map((x) => `| ${x.mode} | ${JSON.stringify(x.verdicts)} | ${(x.flipRate * 100).toFixed(1)} % (${Math.round(x.flipRate * runs)}/${runs}) | ${x.nearLimitRuns} | ${x.timeMs.mean} ± ${x.timeMs.stddev} (${x.timeMs.min}..${x.timeMs.max}) ms | ${x.totalReruns} |`),
-    '', 'Flip rate = share of runs whose verdict differs from the majority verdict.', '',
+    ...stats.map(
+      (x) =>
+        `| ${x.mode} | ${JSON.stringify(x.verdicts)} | ${(x.flipRate * 100).toFixed(1)} % (${Math.round(x.flipRate * runs)}/${runs}) | ${x.nearLimitRuns} | ${x.timeMs.mean} ± ${x.timeMs.stddev} (${x.timeMs.min}..${x.timeMs.max}) ms | ${x.totalReruns} |`,
+    ),
+    '',
+    'Flip rate = share of runs whose verdict differs from the majority verdict.',
+    '',
   ].join('\n');
   const out = path.join(ROOT_DIR, 'docs', `stability-${submissionId}.md`);
   fs.writeFileSync(out, md);

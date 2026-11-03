@@ -40,7 +40,11 @@ export function signalName(sig: number | null): string | null {
   return sig === null ? null : (SIGNALS[sig] ?? `signal ${sig}`);
 }
 
-export function classifyRun(r: RunResult, limits: RunLimits, oomMarkers: string[] = []): Verdict | 'OK' {
+export function classifyRun(
+  r: RunResult,
+  limits: RunLimits,
+  oomMarkers: string[] = [],
+): Verdict | 'OK' {
   if (r.spawnError) return 'IE';
   if (r.outputExceeded) return 'OLE';
   if (r.oomKilled || r.memoryKb > limits.memoryKb) return 'MLE';

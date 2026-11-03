@@ -19,7 +19,11 @@ interface Listed {
 
 export async function listCageContainers(): Promise<Listed[]> {
   const r = await docker([
-    'ps', '-a', '--filter', 'label=cage=1', '--format',
+    'ps',
+    '-a',
+    '--filter',
+    'label=cage=1',
+    '--format',
     '{{.ID}}\t{{.Label "cage.task"}}\t{{.Label "cage.expires"}}\t{{.State}}\t{{.Label "cage.role"}}',
   ]);
   if (r.code !== 0) throw new Error(`docker ps failed: ${r.stderr}`);
@@ -34,7 +38,9 @@ export async function listCageContainers(): Promise<Listed[]> {
 
 export async function sweepOrphans(nowS = Math.floor(Date.now() / 1000)): Promise<number> {
   const containers = await listCageContainers();
-  const taskIds = [...new Set(containers.map((c) => Number(c.task)).filter((n) => Number.isInteger(n) && n > 0))];
+  const taskIds = [
+    ...new Set(containers.map((c) => Number(c.task)).filter((n) => Number.isInteger(n) && n > 0)),
+  ];
   const running = new Set<number>();
   if (taskIds.length) {
     const r = await pool.query<{ id: number }>(

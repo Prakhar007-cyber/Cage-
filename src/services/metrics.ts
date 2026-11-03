@@ -9,7 +9,9 @@ export const metricsState: { pool: WarmPool | null } = { pool: null };
 
 export async function collectMetrics() {
   const [states, verdicts, latency, counters] = await Promise.all([
-    pool.query<{ state: string; n: number }>('SELECT state, count(*)::int AS n FROM tasks GROUP BY state'),
+    pool.query<{ state: string; n: number }>(
+      'SELECT state, count(*)::int AS n FROM tasks GROUP BY state',
+    ),
     pool.query<{ verdict: string; n: number }>(
       `SELECT verdict, count(*)::int AS n FROM submissions WHERE verdict IS NOT NULL GROUP BY verdict`,
     ),
@@ -41,6 +43,8 @@ export async function collectMetrics() {
     runLatencyMs: { p50: round(l?.run_p50), p99: round(l?.run_p99) },
     counters: Object.fromEntries(counters.rows.map((r) => [r.name, Number(r.value)])),
     janitorKills: Number(counters.rows.find((r) => r.name === 'janitor_kills')?.value ?? 0),
-    warmPool: metricsState.pool ? { idle: metricsState.pool.size(), ...metricsState.pool.stats } : null,
+    warmPool: metricsState.pool
+      ? { idle: metricsState.pool.size(), ...metricsState.pool.stats }
+      : null,
   };
 }

@@ -37,7 +37,10 @@ export async function migrate(): Promise<string[]> {
     'CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())',
   );
   const dir = path.join(ROOT_DIR, 'migrations');
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+  const files = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith('.sql'))
+    .sort();
   const applied: string[] = [];
   for (const file of files) {
     const done = await pool.query('SELECT 1 FROM schema_migrations WHERE name = $1', [file]);

@@ -16,7 +16,10 @@ export const checkerSchema = z.discriminatedUnion('mode', [
   z.object({
     mode: z.literal('custom'),
     language: z.enum(['python', 'cpp']),
-    source: z.string().min(1).max(64 * 1024),
+    source: z
+      .string()
+      .min(1)
+      .max(64 * 1024),
   }),
 ]);
 export type CheckerConfig = z.infer<typeof checkerSchema>;
@@ -81,7 +84,11 @@ export function checkBuiltin(cfg: CheckerConfig, expected: string, got: string):
       e.length === g.length &&
       e.every((t, i) => (cfg.mode === 'float' ? floatEqual(t, g[i]!, eps) : t === g[i]));
     if (!ok && e.length !== g.length) {
-      return { ok, message: `expected ${e.length} tokens, got ${g.length}`, diff: firstDiff(expected, got) };
+      return {
+        ok,
+        message: `expected ${e.length} tokens, got ${g.length}`,
+        diff: firstDiff(expected, got),
+      };
     }
   } else {
     throw new Error('custom checkers run in the sandbox, not checkBuiltin');

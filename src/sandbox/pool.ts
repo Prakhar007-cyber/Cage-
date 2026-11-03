@@ -45,7 +45,10 @@ export class WarmPool implements SandboxProvider {
 
   /** Adaptive sizing: more queued work → more warm containers, within [min, max]. */
   resize(queueDepth: number): void {
-    const perLang = Math.min(this.max, Math.max(this.min, this.min + Math.ceil(queueDepth / this.languages.length)));
+    const perLang = Math.min(
+      this.max,
+      Math.max(this.min, this.min + Math.ceil(queueDepth / this.languages.length)),
+    );
     for (const l of this.languages) {
       this.target.set(l, perLang);
       void this.refill(l);

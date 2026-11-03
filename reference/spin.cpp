@@ -3,7 +3,7 @@
 // Change SPIN to move it closer to or further from the limit.
 #include <cstdio>
 #ifndef SPIN
-#define SPIN 330000000L
+#define SPIN 600000000L
 #endif
 int main() {
   unsigned long long x = 88172645463325252ULL, acc = 0;

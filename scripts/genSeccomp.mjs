@@ -1,6 +1,7 @@
 // genSeccomp.mjs — regenerates seccomp/cage.json from readable syscall lists. Run: node scripts/genSeccomp.mjs seccomp/cage.json
 import fs from 'node:fs';
-const allow = `accept accept4 access alarm arch_prctl bind brk capget chdir chmod chown clock_getres clock_gettime
+const allow =
+  `accept accept4 access alarm arch_prctl bind brk capget chdir chmod chown clock_getres clock_gettime
 capset clock_nanosleep close close_range connect copy_file_range creat dup dup2 dup3 epoll_create epoll_create1 epoll_ctl
 epoll_pwait epoll_pwait2 epoll_wait eventfd eventfd2 execve execveat exit exit_group faccessat faccessat2 fadvise64
 fallocate fchdir fchmod fchmodat fchown fchownat fcntl fdatasync fgetxattr flistxattr flock fork fremovexattr fsetxattr
@@ -20,35 +21,68 @@ setregid setresgid setresuid setreuid setrlimit set_robust_list setsid setsockop
 setuid setxattr shmat shmctl shmdt shmget shutdown sigaltstack signalfd signalfd4 socket socketpair splice stat
 statfs statx symlink symlinkat sync sync_file_range syncfs sysinfo tee tgkill time timer_create timer_delete
 timer_getoverrun timer_gettime timer_settime timerfd_create timerfd_gettime timerfd_settime times tkill truncate
-umask uname unlink unlinkat utime utimensat utimes vfork vmsplice wait4 waitid write writev`.split(/\s+/).filter(Boolean);
+umask uname unlink unlinkat utime utimensat utimes vfork vmsplice wait4 waitid write writev`
+    .split(/\s+/)
+    .filter(Boolean);
 
 // Syscalls that have no business in a judge submission. KILL_PROCESS makes the program die with SIGSYS,
 // which the verdict explainer reports as "blocked system call", instead of a silent EPERM.
-const kill = `ptrace process_vm_readv process_vm_writev mount umount2 unshare setns pivot_root chroot reboot
+const kill =
+  `ptrace process_vm_readv process_vm_writev mount umount2 unshare setns pivot_root chroot reboot
 kexec_load kexec_file_load bpf keyctl add_key request_key perf_event_open init_module finit_module delete_module
 swapon swapoff acct settimeofday clock_settime clock_adjtime adjtimex sethostname setdomainname iopl ioperm
 quotactl open_by_handle_at name_to_handle_at kcmp lookup_dcookie fanotify_init userfaultfd syslog vhangup
-pidfd_getfd`.split(/\s+/).filter(Boolean);
+pidfd_getfd`
+    .split(/\s+/)
+    .filter(Boolean);
 
 const profile = {
   defaultAction: 'SCMP_ACT_ERRNO',
   defaultErrnoRet: 1,
-  architectures: ['SCMP_ARCH_X86_64', 'SCMP_ARCH_X86', 'SCMP_ARCH_X32', 'SCMP_ARCH_AARCH64', 'SCMP_ARCH_ARM'],
+  architectures: [
+    'SCMP_ARCH_X86_64',
+    'SCMP_ARCH_X86',
+    'SCMP_ARCH_X32',
+    'SCMP_ARCH_AARCH64',
+    'SCMP_ARCH_ARM',
+  ],
   syscalls: [
     { names: allow, action: 'SCMP_ACT_ALLOW' },
     // clone is allowed only WITHOUT namespace flags (mask 0x7E020000 = NEWNS|NEWCGROUP|NEWUTS|NEWIPC|NEWUSER|NEWPID|NEWNET).
-    { names: ['clone'], action: 'SCMP_ACT_ALLOW', args: [{ index: 0, value: 2114060288, valueTwo: 0, op: 'SCMP_CMP_MASKED_EQ' }] },
+    {
+      names: ['clone'],
+      action: 'SCMP_ACT_ALLOW',
+      args: [{ index: 0, value: 2114060288, valueTwo: 0, op: 'SCMP_CMP_MASKED_EQ' }],
+    },
     // clone3 passes flags in a struct seccomp cannot inspect, so return ENOSYS: glibc then falls back to clone.
     { names: ['clone3'], action: 'SCMP_ACT_ERRNO', errnoRet: 38 },
     // io_uring is a large kernel attack surface; ENOSYS makes runtimes (libuv) fall back to threads.
-    { names: ['io_uring_setup', 'io_uring_enter', 'io_uring_register'], action: 'SCMP_ACT_ERRNO', errnoRet: 38 },
+    {
+      names: ['io_uring_setup', 'io_uring_enter', 'io_uring_register'],
+      action: 'SCMP_ACT_ERRNO',
+      errnoRet: 38,
+    },
     ...[0, 8, 131072, 131080, 4294967295].map((v) => ({
-      names: ['personality'], action: 'SCMP_ACT_ALLOW', args: [{ index: 0, value: v, valueTwo: 0, op: 'SCMP_CMP_EQ' }],
+      names: ['personality'],
+      action: 'SCMP_ACT_ALLOW',
+      args: [{ index: 0, value: v, valueTwo: 0, op: 'SCMP_CMP_EQ' }],
     })),
     // The new mount API is denied with EPERM rather than SIGSYS: runc itself probes it (to protect
     // /proc/self/exe) while the filter is already active when no-new-privileges is off, and
     // killing runc would break container startup. Without CAP_SYS_ADMIN it would fail anyway.
-    { names: ['open_tree', 'move_mount', 'fsopen', 'fsconfig', 'fsmount', 'fspick', 'mount_setattr'], action: 'SCMP_ACT_ERRNO', errnoRet: 1 },
+    {
+      names: [
+        'open_tree',
+        'move_mount',
+        'fsopen',
+        'fsconfig',
+        'fsmount',
+        'fspick',
+        'mount_setattr',
+      ],
+      action: 'SCMP_ACT_ERRNO',
+      errnoRet: 1,
+    },
     { names: kill, action: 'SCMP_ACT_KILL_PROCESS' },
   ],
 };

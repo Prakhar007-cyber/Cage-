@@ -37,7 +37,9 @@ export function userId(req: Request): string {
 
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof AppError) {
-    res.status(err.status).json({ error: { code: err.code, message: err.message, details: err.details } });
+    res
+      .status(err.status)
+      .json({ error: { code: err.code, message: err.message, details: err.details } });
     return;
   }
   if (err instanceof SyntaxError) {

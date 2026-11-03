@@ -22,13 +22,19 @@ const waitFor = async (fn: () => Promise<boolean>, ms: number) => {
   return false;
 };
 const status = async (id: number) =>
-  (await pool.query('SELECT status, verdict, verdict_writes FROM submissions WHERE id=$1', [id])).rows[0];
+  (await pool.query('SELECT status, verdict, verdict_writes FROM submissions WHERE id=$1', [id]))
+    .rows[0];
 
 beforeAll(async () => {
   await migrate();
   const p = await createProblem({
-    slug: `queue-${Date.now()}`, title: 'Queue test', statement: '', timeLimitMs: 3000,
-    memoryLimitMb: 64, outputLimitKb: 64, checker: { mode: 'tokens' },
+    slug: `queue-${Date.now()}`,
+    title: 'Queue test',
+    statement: '',
+    timeLimitMs: 3000,
+    memoryLimitMb: 64,
+    outputLimitKb: 64,
+    checker: { mode: 'tokens' },
     testcases: [{ input: '1 2\n', expected: '3\n' }],
   });
   problemId = p.id;
@@ -39,8 +45,16 @@ beforeAll(async () => {
 describe('queue reliability', () => {
   it('idempotency key returns the same submission', async () => {
     const key = `k-${Date.now()}`;
-    const a = await createSubmission('alice', { problemId, language: 'python', source: 'print(3)' }, key);
-    const b = await createSubmission('alice', { problemId, language: 'python', source: 'print(3)' }, key);
+    const a = await createSubmission(
+      'alice',
+      { problemId, language: 'python', source: 'print(3)' },
+      key,
+    );
+    const b = await createSubmission(
+      'alice',
+      { problemId, language: 'python', source: 'print(3)' },
+      key,
+    );
     expect(a.created).toBe(true);
     expect(b).toEqual({ id: a.id, created: false });
     const w = new Worker({ provider: coldProvider, log: () => undefined });
@@ -53,14 +67,24 @@ describe('queue reliability', () => {
   it('worker crash mid-run: task requeued, orphan removed, verdict written once', async () => {
     const { id } = await createSubmission('bob', { problemId, language: 'python', source: slow });
     const child = spawn(process.execPath, ['--import', 'tsx', 'src/workerMain.ts'], {
-      env: { ...process.env, WORKERS: '1', POOL_ENABLED: '0', LEASE_MS: '3000', REAPER_INTERVAL_MS: '600000', JANITOR_INTERVAL_MS: '600000' },
+      env: {
+        ...process.env,
+        WORKERS: '1',
+        POOL_ENABLED: '0',
+        LEASE_MS: '3000',
+        REAPER_INTERVAL_MS: '600000',
+        JANITOR_INTERVAL_MS: '600000',
+      },
       stdio: 'ignore',
     });
     // Wait until the child is actually running our submission inside a container.
-    const task = async () => (await pool.query('SELECT id, state FROM tasks WHERE submission_id=$1', [id])).rows[0];
+    const task = async () =>
+      (await pool.query('SELECT id, state FROM tasks WHERE submission_id=$1', [id])).rows[0];
     const runningInContainer = async () => {
       const t = await task();
-      return t.state === 'running' && (await listCageContainers()).some((c) => c.task === String(t.id));
+      return (
+        t.state === 'running' && (await listCageContainers()).some((c) => c.task === String(t.id))
+      );
     };
     expect(await waitFor(runningInContainer, 60_000)).toBe(true);
     child.kill('SIGKILL'); // crash: no graceful shutdown, container left behind
@@ -76,29 +100,55 @@ describe('queue reliability', () => {
     expect(await waitFor(async () => (await status(id)).status === 'done', 90_000)).toBe(true);
     await w.stop();
     expect(await status(id)).toMatchObject({ verdict: 'AC', verdict_writes: 1 });
-    const attempts = (await pool.query('SELECT attempts FROM tasks WHERE submission_id=$1', [id])).rows[0].attempts;
+    const attempts = (await pool.query('SELECT attempts FROM tasks WHERE submission_id=$1', [id]))
+      .rows[0].attempts;
     expect(attempts).toBe(2);
   });
 
   it('stale worker cannot overwrite a verdict (lease fencing)', async () => {
-    const { id } = await createSubmission('carol', { problemId, language: 'python', source: 'print(3)' });
+    const { id } = await createSubmission('carol', {
+      problemId,
+      language: 'python',
+      source: 'print(3)',
+    });
     const stale = (await claim('stale-worker'))!;
     expect(stale.submissionId).toBe(id);
-    await pool.query(`UPDATE tasks SET lease_until = now() - interval '1 second' WHERE id=$1`, [stale.id]);
+    await pool.query(`UPDATE tasks SET lease_until = now() - interval '1 second' WHERE id=$1`, [
+      stale.id,
+    ]);
     await reap();
     const fresh = (await claim('fresh-worker'))!;
-    const outcome = { verdict: 'AC' as const, timeMs: 1, memoryKb: 1, compileOutput: null, results: [],
-      meta: { cpuLimitMs: 1, memoryLimitMb: 1, machineMultiplier: 1, borderlineReruns: 0, warmStart: false } };
+    const outcome = {
+      verdict: 'AC' as const,
+      timeMs: 1,
+      memoryKb: 1,
+      compileOutput: null,
+      results: [],
+      meta: {
+        cpuLimitMs: 1,
+        memoryLimitMb: 1,
+        machineMultiplier: 1,
+        borderlineReruns: 0,
+        warmStart: false,
+      },
+    };
     expect(await finalize(fresh, outcome)).toBe(true);
     expect(await finalize(stale, { ...outcome, verdict: 'WA' })).toBe(false);
     expect(await status(id)).toMatchObject({ verdict: 'AC', verdict_writes: 1 });
   });
 
   it('dead-letters after max attempts', async () => {
-    const { id } = await createSubmission('dave', { problemId, language: 'python', source: 'print(3)' });
+    const { id } = await createSubmission('dave', {
+      problemId,
+      language: 'python',
+      source: 'print(3)',
+    });
     await pool.query(`UPDATE tasks SET attempts = 3 WHERE submission_id=$1`, [id]);
     await claim('doomed'); // attempts -> 4 (> MAX_ATTEMPTS)
-    await pool.query(`UPDATE tasks SET lease_until = now() - interval '1 second' WHERE submission_id=$1`, [id]);
+    await pool.query(
+      `UPDATE tasks SET lease_until = now() - interval '1 second' WHERE submission_id=$1`,
+      [id],
+    );
     expect((await reap()).dead).toBe(1);
     expect(await status(id)).toMatchObject({ status: 'dead', verdict: 'IE', verdict_writes: 1 });
   });

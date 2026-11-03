@@ -74,7 +74,16 @@ export async function updateProblem(id: number, p: ProblemInput) {
     const r = await c.query<ProblemRow>(
       `UPDATE problems SET slug=$2, title=$3, statement=$4, time_limit_ms=$5, memory_limit_mb=$6,
               output_limit_kb=$7, checker=$8 WHERE id=$1 RETURNING *`,
-      [id, p.slug, p.title, p.statement, p.timeLimitMs, p.memoryLimitMb, p.outputLimitKb, p.checker],
+      [
+        id,
+        p.slug,
+        p.title,
+        p.statement,
+        p.timeLimitMs,
+        p.memoryLimitMb,
+        p.outputLimitKb,
+        p.checker,
+      ],
     );
     const row = r.rows[0];
     if (!row) return null;

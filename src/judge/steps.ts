@@ -1,5 +1,5 @@
 /**
- * steps.ts — the two sandbox steps judge.ts delegates: compiling, and running checkers.
+ * steps.ts ï¿½ the two sandbox steps judge.ts delegates: compiling, and running checkers.
  *
  * compile(): runs the language's compile command with generous, problem-independent limits and
  *            returns cleaned compiler output (internal paths stripped) for the CE explanation.
@@ -48,20 +48,35 @@ export async function runCheckers(
   setChecker: (c: Container) => void,
 ): Promise<Array<CheckResult | undefined>> {
   if (cfg.mode !== 'custom') {
-    return pending.map((p) => (p.r.exitCode === 0 && !p.r.outputExceeded ? checkBuiltin(cfg, p.t.expected, p.r.stdout) : undefined));
+    return pending.map((p) =>
+      p.r.exitCode === 0 && !p.r.outputExceeded
+        ? checkBuiltin(cfg, p.t.expected, p.r.stdout)
+        : undefined,
+    );
   }
-  const ok = pending.filter((p) => p.r.exitCode === 0 && p.r.signal === null && !p.r.outputExceeded);
+  const ok = pending.filter(
+    (p) => p.r.exitCode === 0 && p.r.signal === null && !p.r.outputExceeded,
+  );
   if (ok.length === 0) return pending.map(() => undefined);
   const lang: Language = getLanguage(cfg.language);
   let checker = getChecker();
   const files: Record<string, string> = {};
   if (!checker) {
-    checker = await opts.provider.acquire(lang, { memoryMb: COMPILE_LIMITS.memoryMb, role: 'checker', taskId: opts.taskId });
+    checker = await opts.provider.acquire(lang, {
+      memoryMb: COMPILE_LIMITS.memoryMb,
+      role: 'checker',
+      taskId: opts.taskId,
+    });
     setChecker(checker);
     files[lang.sourceFile] = cfg.source;
     if (lang.compile) {
       const ce = await compile(checker, lang.compile, files);
-      if (ce.failed) return pending.map(() => ({ ok: false, checkerError: true, message: 'checker failed to compile' }));
+      if (ce.failed)
+        return pending.map(() => ({
+          ok: false,
+          checkerError: true,
+          message: 'checker failed to compile',
+        }));
       delete files[lang.sourceFile];
     }
     await setMemory(checker, 256);
@@ -89,6 +104,10 @@ export async function runCheckers(
     const message = r.stdout.split('\n')[0]?.slice(0, 200) || undefined;
     if (r.exitCode === 0) return { ok: true, ...(message ? { message } : {}) };
     if (r.exitCode === 1) return { ok: false, ...(message ? { message } : {}) };
-    return { ok: false, checkerError: true, message: `checker exited with ${r.exitCode ?? r.signal}` };
+    return {
+      ok: false,
+      checkerError: true,
+      message: `checker exited with ${r.exitCode ?? r.signal}`,
+    };
   });
 }

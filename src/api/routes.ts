@@ -20,10 +20,15 @@ export function routes(hub: LeaderboardHub): Router {
   const r = Router();
 
   r.get('/health', async (_req, res) => {
-    const db = await pool.query('SELECT 1').then(() => true, () => false);
+    const db = await pool.query('SELECT 1').then(
+      () => true,
+      () => false,
+    );
     const d = await docker(['version', '--format', '{{.Server.Version}}'], { timeoutMs: 5000 });
     const ok = db && d.code === 0;
-    res.status(ok ? 200 : 503).json({ ok, db, docker: d.code === 0 ? d.stdout.trim() : null, platform: config.platform });
+    res
+      .status(ok ? 200 : 503)
+      .json({ ok, db, docker: d.code === 0 ? d.stdout.trim() : null, platform: config.platform });
   });
 
   r.get('/metrics', async (_req, res) => {
@@ -43,7 +48,10 @@ export function routes(hub: LeaderboardHub): Router {
     res.json(p);
   });
   r.put('/problems/:id', async (req, res) => {
-    const p = await problems.updateProblem(parse(idParam, req.params.id), parse(problems.problemInput, req.body));
+    const p = await problems.updateProblem(
+      parse(idParam, req.params.id),
+      parse(problems.problemInput, req.body),
+    );
     if (!p) throw notFound('problem');
     res.json(p);
   });
@@ -92,7 +100,10 @@ export function routes(hub: LeaderboardHub): Router {
     res.json(c);
   });
   r.put('/contests/:id', async (req, res) => {
-    const c = await contests.updateContest(parse(idParam, req.params.id), parse(contests.contestInput, req.body));
+    const c = await contests.updateContest(
+      parse(idParam, req.params.id),
+      parse(contests.contestInput, req.body),
+    );
     if (!c) throw notFound('contest');
     res.json(c);
   });
