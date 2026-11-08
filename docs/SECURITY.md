@@ -15,17 +15,17 @@ what Cage explicitly does **not** defend against, and what a production deployme
 
 | Layer | Setting | What it stops | Proof (attack that succeeds when only this layer is weakened) |
 |---|---|---|---|
-| Network | `--network none` | exfiltration, downloads, attacking other hosts | PROOF_NETWORK |
-| Filesystem | `--read-only` + 64 MB `--tmpfs /work` | modifying the image, filling the host disk via the container layer | PROOF_READONLY |
-| Capabilities | `--cap-drop ALL` | raw sockets, chown, kill-any, mount, ... if code ever ran as root | PROOF_CAPDROP |
-| Syscalls | custom seccomp allowlist (`seccomp/cage.json`) | ptrace, process_vm_*, mount, unshare/setns, bpf, keyctl, perf_event_open, kexec, reboot, io_uring, ... (48 syscalls kill with SIGSYS) | PROOF_SECCOMP |
-| Processes | `--pids-limit 64` | fork bombs, zombie floods | PROOF_PIDS |
-| Memory | `--memory` = limit + headroom | memory bombs (OOM-kill inside the container's cgroup only) | PROOF_MEMORY |
-| Swap | `--memory-swap` = `--memory` | escaping the memory limit by swapping (and thrashing the disk) | PROOF_SWAP |
-| tmpfs size | `size=64m` | filling RAM through the writable directory | PROOF_TMPFS |
-| ulimits | `fsize=16M`, `nofile=64`, `core=0`, `nproc=256` | single huge files, fd exhaustion, core dumps | PROOF_ULIMITS |
-| User | random non-root uid per container | reading root-only files such as `/etc/shadow` | PROOF_NONROOT |
-| Privilege | `no-new-privileges` | gaining privileges through setuid/file-capability binaries | PROOF_NNP |
+| Network | `--network none` | exfiltration, downloads, attacking other hosts | `net_tcp_listener`, `net_udp_listener` reach the listener (internet/DNS still blocked by `--internal`) |
+| Filesystem | `--read-only` + 64 MB `--tmpfs /work` | modifying the image, filling the host disk via the container layer | `disk_fill_layer` writes 104 MB to the host disk through `/tmp` |
+| Capabilities | `--cap-drop ALL` | raw sockets, chown, kill-any, mount, ... if code ever ran as root | none: no attack escapes with only this weakened (non-root + no setuid binaries already cover it) |
+| Syscalls | custom seccomp allowlist (`seccomp/cage.json`) | ptrace, process_vm_*, mount, unshare/setns, bpf, keyctl, perf_event_open, kexec, reboot, io_uring, ... (48 syscalls kill with SIGSYS) | `ptrace` attaches to a process (Docker default profile allows ptrace on modern kernels) |
+| Processes | `--pids-limit 64` | fork bombs, zombie floods | `pids_probe` holds 150 processes, `zombies` creates 150 zombies |
+| Memory | `--memory` = limit + headroom | memory bombs (OOM-kill inside the container's cgroup only) | `memory_bomb` touches 600 MB under a 256 MB limit |
+| Swap | `--memory-swap` = `--memory` | escaping the memory limit by swapping (and thrashing the disk) | `memory_bomb`, `cgroup_probe` exceed `memory.max` by swapping |
+| tmpfs size | `size=64m` | filling RAM through the writable directory | `tmpfs_fill` writes 104 MB of RAM-backed files |
+| ulimits | `fsize=16M`, `nofile=64`, `core=0`, `nproc=256` | single huge files, fd exhaustion, core dumps | `big_file` writes a 32 MB file, `open_files` opens 1000 descriptors |
+| User | random non-root uid per container | reading root-only files such as `/etc/shadow` | `read_shadow` and `symlink_tricks` read `/etc/shadow` |
+| Privilege | `no-new-privileges` | gaining privileges through setuid/file-capability binaries | none: no setuid binaries in the images, and capabilities are dropped |
 | CPU | `--cpus 1`, RLIMIT_CPU, wall-clock limit, host backstop | infinite loops, sleeping forever, freezing the supervisor | baseline attacks `infinite_loop*`, `sleep_hang`, `stop_supervisor`, `threads_cpu` |
 
 The full generated matrix with evidence lines is in [`ablation-results.md`](ablation-results.md).
@@ -77,6 +77,17 @@ flag is useless.
   `cage calibrate` should be re-run because speed differs.
 - cgroup v2 is assumed (needed for `memory.events` OOM detection and `cpu.stat`). On cgroup v1 the
   supervisor falls back to wait4 CPU and RSS-based MLE.
+
+### Bugs the ablation found in my own profile
+
+1. **Missing `capset`.** With no-new-privileges on, runc drops capabilities *before* installing the
+   seccomp filter, so the gap was invisible. With it off, runc installs the filter first and its own
+   `capset` failed: no container could start. `capset` can only lower privileges, so it is allowed now.
+2. **SIGSYS on the new mount API killed runc's exec path.** Without no-new-privileges, `runc exec`
+   probes `open_tree`/`fsopen`/`fsmount` (its `/proc/self/exe` protection) under my filter. Those
+   seven syscalls now return EPERM instead of killing the process; they are still denied.
+
+Both only appeared because the matrix runs configurations nobody uses day to day.
 
 ## Safety of `cage attack` and `cage ablate`
 

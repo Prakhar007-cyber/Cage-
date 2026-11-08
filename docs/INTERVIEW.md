@@ -24,11 +24,11 @@ dedicated hosts (see `docs/SECURITY.md`).
 Four things. (a) Judge on CPU time from `wait4` (user + system), not wall time, so a busy
 neighbour slows wall time but not CPU time. (b) Wall time is only a backstop for sleeping or blocked
 programs. (c) A per-machine multiplier from `cage calibrate`. (d) If CPU time lands within 70–130 % of
-the limit, re-run twice and use the median. Measured: {{STABILITY_SENTENCE}}
+the limit, re-run twice and use the median. Measured: on a C++ submission tuned to ~95 % of its limit, judged 200 times each way, the verdict flip rate was 36.0 % (72/200) without borderline re-runs and 5.0 % (10/200) with them (`docs/stability-7.md`). I also measured that 4 parallel judgings inflated CPU time itself by ~57 %, so CPU time is not immune to contention; pinning cores would be the next step.
 
 **5. Why `docker exec` into a pre-started container instead of `docker run` per test?**
-Starting a container costs {{COLD_P50}} ms p50 on this machine versus {{WARM_P50}} ms for a warm one
-({{SPEEDUP}}× faster). Every testcase batch of a submission goes through `docker exec` into that one
+Starting a container costs 611 ms p50 on this machine versus 395 ms for a warm one
+(1.55× faster). Every testcase batch of a submission goes through `docker exec` into that one
 container. Testcases are sent in batches of 5 per exec to spread the exec cost.
 
 **6. Doesn't a warm pool leak state between users?**
@@ -86,7 +86,7 @@ allowlist was missing `capset`. That was a real bug in my profile, invisible in 
 configuration. I fixed it and re-ran the whole matrix.
 
 **15. Which flags could you NOT prove necessary?**
-{{UNPROVEN_SENTENCE}} I report that honestly. It means another layer (non-root uid, stripped setuid
+`cap-drop` and `no-new-privileges`: weakening either one alone let no attack escape (the other 9 of 11 settings each have at least one escaping attack). I report that honestly. It means another layer (non-root uid, stripped setuid
 bits) already stops every attack in my suite, so those flags are defence in depth.
 
 **16. How could a submission cheat on CPU time, and how do you stop it?**
@@ -126,7 +126,7 @@ submission; the replay returns 200 with the same id.
 
 **23. How did you verify "exactly once" under failures?**
 `npm run chaos` runs worker *processes*, then randomly SIGKILLs them and `docker kill`s sandbox
-containers until all submissions are terminal. Result: {{CHAOS_SENTENCE}}
+containers until all submissions are terminal. Result: 60 submissions, 7 worker SIGKILLs and 8 container kills in 93 s; all 60 terminal, every verdict written exactly once (`verdict_writes = 1`), 0 wrong verdicts, 0 dead-lettered, max 2 attempts per task.
 
 **24. What are the biggest limitations?**
 No authentication (`X-User-Id` is trusted), in-memory per-process rate limits, testcases stored in
