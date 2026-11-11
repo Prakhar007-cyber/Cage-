@@ -216,6 +216,9 @@ export async function judge(
             ...(p.samples ? { cpuSamples: p.samples } : {}),
           },
         });
+        // Within a batch the supervisor only stops on runtime failures; a WA is only known
+        // here, so early stop also drops the batch's later tests from the result.
+        if (opts.earlyStop && verdict !== 'AC') break;
       }
       if (opts.earlyStop && outcome.results.some((r) => r.verdict !== 'AC')) break;
     }

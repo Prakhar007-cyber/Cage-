@@ -57,6 +57,8 @@ describe.each(Object.keys(programs))('judge %s', (lang) => {
       const out = await judge(lang, source, problem, opts);
       expect(out.verdict, JSON.stringify(out.results[0] ?? out.compileOutput)).toBe(expected);
       if (expected === 'AC') expect(out.results).toHaveLength(3);
+      // early stop: nothing is reported after the first failing test
+      else if (expected !== 'CE') expect(out.results.at(-1)?.verdict).toBe(expected);
       if (expected === 'CE') expect(out.compileOutput).toMatch(/main\.cpp/);
     });
   }
