@@ -136,3 +136,16 @@ measured on one Docker Desktop laptop.
 **25. What would you do next?**
 Run the same attack and ablation suite under gVisor (`--runtime=runsc`) to compare containment and
 cost, move testcases to object storage with hashes, add real auth, and benchmark on native Linux.
+
+## 5-minute live demo (dashboard at http://localhost:4100/)
+
+1. **Live system**: everything is green and the queue is empty. Point out the "Fenced writes" and "Reaper requeues"
+   tiles: these are the crash-safety mechanisms, counted for real.
+2. **Run code**: submit the AC preset, then the TLE and MLE presets. Open the per-test bars and the explanation.
+   Click "Retry same key" and show HTTP 200 with the same id (idempotency). Click "Burst ×8" and switch to Live
+   system to watch the queue fill and drain.
+3. **Attack lab**: run `fork_bomb`, `read_shadow`, `forge_result` and `orphan_cpu`. Each is contained, and each has an evidence
+   line and a host-health check. "Run all" takes about a minute if there is time.
+4. **Proof**: the ablation matrix is the key slide. "I removed one flag at a time; 9 of 11 are proven
+   necessary by an attack that escapes, and the 2 that aren't are labelled honestly."
+5. **Leaderboard**: submit with the contest selected and watch the board update via SSE without a refresh.

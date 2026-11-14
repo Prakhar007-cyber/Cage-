@@ -1,0 +1,201 @@
+<!doctype html>
+<!-- index.html — Cage dashboard shell: tab layout only; behaviour lives in the ES modules. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cage Dashboard</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='1' y='1' width='14' height='14' rx='3' fill='none' stroke='%2322c55e' stroke-width='2'/><path d='M5 2v12M8 2v12M11 2v12' stroke='%2322c55e' stroke-width='1.5'/></svg>"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="logo">▥</span> Cage <span class="muted">sandboxed judge</span>
+      </div>
+      <nav id="tabs">
+        <a href="#live" class="active">Live system</a>
+        <a href="#run">Run code</a>
+        <a href="#lab">Attack lab</a>
+        <a href="#proof">Proof</a>
+        <a href="#board">Leaderboard</a>
+      </nav>
+      <div id="health" class="health"></div>
+    </header>
+
+    <main>
+      <section id="tab-live" class="tab active">
+        <div class="section-head">
+          <h2>Queue, latency and reliability</h2>
+          <span id="updated" class="muted small"></span>
+        </div>
+        <div id="kpis" class="kpis"></div>
+        <div class="panel">
+          <h3>Verdict mix (all submissions)</h3>
+          <div id="verdict-mix"></div>
+        </div>
+        <div class="panel">
+          <h3>
+            Recent submissions
+            <span class="muted small">click a row for the plain-English explanation</span>
+          </h3>
+          <div class="table-wrap">
+            <table class="feed">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Verdict</th>
+                  <th>User</th>
+                  <th>Lang</th>
+                  <th>Problem</th>
+                  <th>CPU</th>
+                  <th>Memory</th>
+                  <th>Status</th>
+                  <th>When</th>
+                </tr>
+              </thead>
+              <tbody id="feed"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-run" class="tab">
+        <div class="run-grid">
+          <div class="panel">
+            <div class="form-row">
+              <label>Problem<select id="problem"></select></label>
+              <label
+                >Language<select id="lang">
+                  <option value="python">Python 3</option>
+                  <option value="cpp">C++17</option>
+                  <option value="javascript">JavaScript</option>
+                </select></label
+              >
+            </div>
+            <div class="form-row">
+              <label>Preset (A + B)<select id="preset"></select></label>
+              <label>Contest<select id="contest"></select></label>
+              <label>User (X-User-Id)<input id="user" value="interviewer" maxlength="64" /></label>
+            </div>
+            <textarea id="source" spellcheck="false" aria-label="Source code"></textarea>
+            <div class="actions">
+              <button id="submit">Submit ▸ <span class="small kbd">Ctrl+Enter</span></button>
+              <button
+                id="retry"
+                class="ghost"
+                disabled
+                title="Re-send the identical request with the same Idempotency-Key"
+              >
+                Retry same key
+              </button>
+              <button id="burst" class="ghost" title="8 submissions at once, to watch the queue">
+                Burst ×8
+              </button>
+            </div>
+            <div id="run-log" class="log mono small"></div>
+          </div>
+          <div class="panel" id="run-result">
+            <p class="muted">
+              Pick a preset and submit. The program is compiled and run in a fresh, hardened,
+              single-use container; the verdict appears here with per-test CPU and memory against
+              the limits.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-lab" class="tab">
+        <div class="section-head">
+          <div>
+            <h2>Attack lab</h2>
+            <p class="muted">
+              Hostile programs, each run inside the sandbox exactly like
+              <code>npx cage attack</code>. After every run the host is checked: the Docker daemon
+              still answers and no containers are left behind.
+            </p>
+          </div>
+          <div class="lab-actions">
+            <span id="lab-score" class="muted"></span><button id="run-all">Run all</button>
+          </div>
+        </div>
+        <div id="attack-grid" class="attack-grid"></div>
+      </section>
+
+      <section id="tab-proof" class="tab">
+        <div class="panel">
+          <h3>Pipeline</h3>
+          <div class="pipeline">
+            <span>POST /submissions<small>Zod · rate limit · Idempotency-Key</small></span>
+            <span>Postgres queue<small>SKIP LOCKED · lease · fencing token</small></span>
+            <span>Fresh container<small>warm pool, used once</small></span>
+            <span>Compile<small>768 MB, then docker update</small></span>
+            <span>supervisor.py<small>wait4 + cgroup CPU · OOM events</small></span>
+            <span>Classify + check<small>borderline → median of 3</small></span>
+            <span>Fenced finalize<small>verdict + NOTIFY in one tx</small></span>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Measured results <span class="muted small">read live from README.md</span></h3>
+          <table class="kv">
+            <tbody id="measured"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h3>Ablation matrix <span class="muted small" id="ablation-score"></span></h3>
+          <p class="muted small">
+            Each row weakens ONE hardening flag (to a finite safety ceiling) and re-runs all
+            attacks. A setting is "proven necessary" only if some attack actually escapes without
+            it. <span id="ablation-meta"></span>
+          </p>
+          <div class="table-wrap">
+            <table class="ablation">
+              <thead>
+                <tr>
+                  <th>Setting weakened</th>
+                  <th>Attacks that escape</th>
+                  <th>Result</th>
+                  <th>Other changes (still contained)</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody id="ablation"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-board" class="tab">
+        <div class="section-head">
+          <h2>ICPC leaderboard</h2>
+          <div class="lab-actions">
+            <span id="board-live" class="muted">—</span
+            ><select id="board-contest"></select>
+          </div>
+        </div>
+        <div class="panel">
+          <p class="muted small">
+            Pushed over Server-Sent Events: a verdict commit fires <code>pg_notify</code>, the API
+            LISTENs and recomputes (250 ms debounce). 20 min penalty per rejected try; CE and IE are
+            not penalised. <span id="board-meta"></span>
+          </p>
+          <div class="table-wrap">
+            <table class="board">
+              <thead id="board-head"></thead>
+              <tbody id="board"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="detail">
+      <button id="detail-close" class="ghost close" aria-label="Close">✕</button>
+      <div id="detail-body"></div>
+    </dialog>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>

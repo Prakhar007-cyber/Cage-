@@ -4,6 +4,7 @@
  * can start the API without workers.
  */
 import express from 'express';
+import { dashboardRoutes } from './dashboard';
 import { AppError, errorHandler } from './http';
 import { LeaderboardHub } from './leaderboard';
 import { routes } from './routes';
@@ -16,6 +17,7 @@ export async function createApp() {
   // Problems carry testcases, so the cap is generous; submissions are validated to 64 KB.
   app.use(express.json({ limit: '16mb' }));
   app.use(routes(hub));
+  app.use(dashboardRoutes());
   app.use((_req, _res, next) => next(new AppError(404, 'not_found', 'no such route')));
   app.use(errorHandler);
   return Object.assign(app, { hub });

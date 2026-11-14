@@ -20,4 +20,4 @@ public documentation as I understand it, not an exhaustive audit of any product.
 ## Things I explicitly did not build
 
 - E (code similarity / winnowing): not built. It was marked as a stretch goal, and I prioritised measurement.
-- Authentication, a web UI, interactive problems, special judges with interaction, subtasks/partial scoring.
+- Authentication, a contestant-facing web UI (there is only a demo/observability dashboard), interactive problems, special judges with interaction, subtasks/partial scoring.

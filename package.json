@@ -22,7 +22,7 @@
     "bench": "tsx scripts/bench.ts",
     "chaos": "tsx scripts/chaos.ts",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src scripts tests",
+    "lint": "eslint src scripts tests dashboard",
     "format": "prettier --write ."
   },
   "dependencies": {

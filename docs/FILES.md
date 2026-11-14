@@ -49,6 +49,7 @@ Read in this order if you are new: `src/sandbox/hardening.ts` → `images/superv
 | `api/app.ts` | Builds the Express app. | |
 | `api/http.ts` | `AppError`, the single error shape, Zod `parse()`, `X-User-Id`, per-user token-bucket rate limiter. | |
 | `api/routes.ts` | All REST endpoints. | |
+| `api/dashboard.ts` | Serves the web dashboard and its helpers: proof tables parsed from the docs, attack source lookup by manifest name (no path joins), and a one-at-a-time attack runner that reuses `runAttack`. | |
 | `api/leaderboard.ts` | SSE hub: LISTENs to `cage_leaderboard` notifications from workers (any process), debounces, pushes recomputed boards. | |
 | `security/attacks.ts` | Feature A: runs attacks in sandboxes, `classifyAttack()`, per-attack host-health check, scorecard. | `cage attack`. |
 | `security/ablation.ts` | Feature A: internal network + listener setup, baseline + one-flag-weakened runs, `diffAgainstBaseline()`, writes `docs/ablation-results.md`. | `cage ablate`. |
@@ -67,3 +68,5 @@ Read in this order if you are new: `src/sandbox/hardening.ts` → `images/superv
 | `tests/integration/judge.test.ts` | AC/WA/TLE/MLE/RE/CE/OLE for C++, Python, JavaScript + custom checker on real Docker. |
 | `tests/integration/queue.test.ts` | Worker process SIGKILLed mid-run → requeued → orphan removed → verdict once; fencing; dead-lettering; idempotency. |
 | `tests/integration/api.test.ts` | HTTP end to end including SSE leaderboard updates. |
+| `tests/integration/dashboard.test.ts` | Dashboard served, proof parsed from docs, attack-name traversal rejected, one real attack contained. |
+| `dashboard/*` | Browser dashboard (vanilla ES modules, no build step): `main.js` tabs, `overview.js` metrics/feed, `run.js` submit + idempotency demo, `lab.js` attack lab + proof, `board.js` SSE leaderboard, `lib.js` shared helpers (all user text escaped). |

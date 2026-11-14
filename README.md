@@ -20,7 +20,24 @@ plain-English verdict explainer.
 | Warm pool | first-result latency p50 **611 ms cold → 395 ms warm** (single-use containers) |
 | Throughput | 0.94 / 1.27 / 1.54 submissions/s with 1 / 2 / 4 workers (5-test A+B, Docker Desktop daemon-bound) |
 | Chaos | 60 submissions, 7 worker SIGKILLs + 8 container kills: **all terminal, each verdict written exactly once, 0 wrong** |
-| Tests | 54 unit + 27 integration tests (real Postgres + Docker) |
+| Tests | 54 unit + 31 integration tests (real Postgres + Docker) |
+
+## Web dashboard
+
+`npm run dev`, then open **http://localhost:4100/** (it redirects to `/dashboard/`). It uses only the public
+API plus three small read-only helpers in `src/api/dashboard.ts`, and has five tabs:
+
+- **Live system**: shows health and queue depth, in-flight work, dead-letters, p50/p99 queue wait and judge time, reaper requeues,
+  fenced (rejected) zombie writes, janitor kills, warm-pool hits, the verdict mix, and a recent-submissions
+  feed. Click a row to see the plain-English explanation.
+- **Run code**: an editor with presets for every verdict in three languages. It submits with an Idempotency-Key and shows
+  per-test CPU and memory against the limits. "Retry same key" demonstrates idempotency (HTTP 200, same id), and
+  "Burst ×8" fills the queue.
+- **Attack lab**: all 41 attacks. Each "Run" executes one inside the hardened sandbox exactly like
+  `cage attack` (one at a time), then checks host health. "Run all" produces a live scorecard.
+- **Proof**: the pipeline, plus the measured-results table and ablation matrix. Both are read from `README.md` and
+  `docs/ablation-results.md` at request time, so the page always matches the docs.
+- **Leaderboard**: the ICPC board, pushed over SSE as verdicts commit.
 
 ## Architecture
 
@@ -56,7 +73,7 @@ docker compose up -d          # Postgres on 127.0.0.1:55432
 npm install
 npm run images                # builds cage-cpp:1, cage-python:1, cage-node:1
 npx cage migrate && npx cage seed
-npm run dev                   # API on http://localhost:4100 + 2 workers + reaper + janitor + warm pool
+npm run dev                   # API + dashboard on http://localhost:4100 + 2 workers + reaper + janitor + warm pool
 ```
 
 ```bash

@@ -7,6 +7,8 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   { languageOptions: { globals: globals.node } },
+  // The dashboard runs in the browser.
+  { files: ['dashboard/**/*.js'], languageOptions: { globals: globals.browser } },
   {
     rules: {
       // Express identifies error handlers by arity, so `_next` must exist even when unused.
