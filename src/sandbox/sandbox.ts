@@ -66,6 +66,7 @@ export async function startContainer(lang: Language, opts: StartOptions): Promis
     command: ['python3', '/cage/supervisor.py', 'idle'],
     labels: {
       cage: '1',
+      'cage.instance': config.instance,
       'cage.role': opts.role ?? 'sandbox',
       'cage.task': String(opts.taskId ?? 'none'),
       'cage.expires': String(expires),

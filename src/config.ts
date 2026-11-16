@@ -5,6 +5,7 @@
  * WORKERS=abc fails fast at startup instead of causing strange behaviour later.
  */
 import { z } from 'zod';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +50,12 @@ export const config = {
   earlyStop: env.EARLY_STOP === '1',
   borderlineRerun: env.BORDERLINE_RERUN === '1',
   host: env.HOSTNAME_OVERRIDE ?? os.hostname(),
+  /**
+   * Which deployment owns a container: derived from the database it uses. Two Cage instances on
+   * one Docker daemon (e.g. a dev server and the test suite) must not sweep each other's
+   * containers, because a task id only means something in its own database.
+   */
+  instance: createHash('sha256').update(env.DATABASE_URL).digest('hex').slice(0, 12),
   seccompProfile: path.join(ROOT_DIR, 'seccomp', 'cage.json'),
   /** Linux needs nothing special; Docker Desktop (win32/darwin) runs containers inside a VM. */
   platform: process.platform === 'linux' ? 'linux-native' : `docker-desktop-${process.platform}`,
