@@ -20,6 +20,7 @@
     "test:integration": "vitest run tests/integration",
     "test:all": "vitest run",
     "bench": "tsx scripts/bench.ts",
+    "eval:analysis": "tsx scripts/analysisEval.ts",
     "chaos": "tsx scripts/chaos.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src scripts tests dashboard",

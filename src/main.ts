@@ -5,6 +5,7 @@
  */
 import { config } from './config';
 import { migrate, pool } from './db';
+import { reapAnalyses } from './queue/analyses';
 import { queueDepth, reap } from './queue/tasks';
 import { Worker } from './queue/worker';
 import { sweepOrphans } from './sandbox/janitor';
@@ -33,6 +34,9 @@ export async function startBackground(opts: { workers: number; log?: (m: string)
             (r.requeued || r.dead) &&
             log(`[reaper] requeued ${r.requeued}, dead-lettered ${r.dead}`),
         )
+        .catch((e) => log(`[reaper] ${String(e)}`));
+      reapAnalyses()
+        .then((n) => n && log(`[reaper] requeued ${n} analysis job(s)`))
         .catch((e) => log(`[reaper] ${String(e)}`));
       if (warm)
         queueDepth()

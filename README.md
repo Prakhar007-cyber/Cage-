@@ -3,7 +3,9 @@
 A sandboxed code-execution and judging engine (C++17, Python 3, JavaScript) whose **security and
 fairness claims are provable and measurable**: it ships with a 41-program attack suite, an ablation
 matrix that shows which attack each hardening flag stops, a measured verdict flip rate, and a
-plain-English verdict explainer.
+plain-English verdict explainer. It also goes **beyond the verdict**: a complexity analyser that
+catches accepted-but-quadratic solutions, and a counterexample finder that returns the smallest
+input that breaks an accepted-but-wrong one.
 
 > Online judges already exist (Judge0, DMOJ, isolate-based systems...) and are far more complete.
 > Cage is a from-scratch learning project. Its contribution is making the sandbox's claims
@@ -20,7 +22,9 @@ plain-English verdict explainer.
 | Warm pool | first-result latency p50 **611 ms cold → 395 ms warm** (single-use containers) |
 | Throughput | 0.94 / 1.27 / 1.54 submissions/s with 1 / 2 / 4 workers (5-test A+B, Docker Desktop daemon-bound) |
 | Chaos | 60 submissions, 7 worker SIGKILLs + 8 container kills: **all terminal, each verdict written exactly once, 0 wrong** |
-| Tests | 54 unit + 31 integration tests (real Postgres + Docker) |
+| Complexity analyser | 12 programs of known complexity: true class inside the reported band **10/12**, **0 wrong**, 2 honestly declined as "too fast to measure" ([details](docs/analysis-results.md)) |
+| Counterexample finder | 8 programs: **6/6 bugs found, 0 false alarms** on 2 correct ones; smallest possible input reached 5/6 times, in 3–26 s |
+| Tests | 74 unit + 37 integration tests (real Postgres + Docker) |
 
 ## Web dashboard
 
@@ -38,6 +42,34 @@ API plus three small read-only helpers in `src/api/dashboard.ts`, and has five t
 - **Proof**: the pipeline, plus the measured-results table and ablation matrix. Both are read from `README.md` and
   `docs/ablation-results.md` at request time, so the page always matches the docs.
 - **Leaderboard**: the ICPC board, pushed over SSE as verdicts commit.
+
+## Beyond the verdict: complexity analyser and counterexample finder
+
+A verdict only says the program passed **these** hidden tests, and hidden tests are often weaker than
+the problem's constraints. For problems that come with an **input generator** and a **reference
+solution** (problem-setter artefacts, both hidden), Cage can probe the program itself:
+
+- **Complexity analyser**: runs the submission and the reference on generated inputs of doubling size up to the
+  problem's max n, 3 runs per size on the judge's CPU clock. It fits `t = c + b·f(n)` for log n … n³ and reports
+  the best class **plus every class within noise** (or "too fast to measure"). It projects CPU time at max n.
+  > *Your program grows like O(n²) (time ×4.2 per doubling of n); the reference grows like O(n) – O(n log n).
+  > It exceeded the 3.3 s CPU limit at n = 50,000; projected at the maximum n = 200,000: ~115.8 s.*
+- **Counterexample finder**: stress-tests the submission against the reference on generated inputs, smallest first, then
+  shrinks n and the value range (always valid inputs, because the generator makes them). It shows the
+  smallest failing input:
+  > *Your program gives a wrong answer on an input of size n = 1 with values within ±1: "1 / -1". Expected "-1", got "0".*
+
+Both run as low-priority jobs on the same fenced Postgres queue design (workers take them only when no
+judging is waiting). The submission, reference and generator each run in their own sandbox. Counterexample search is refused during a
+running contest, because it would reveal reference answers. Accuracy is measured on programs whose answer is known:
+[docs/analysis-results.md](docs/analysis-results.md).
+
+```bash
+curl -X POST localhost:4100/submissions/42/analyses -H 'content-type: application/json' -d '{"kind":"complexity"}'
+# -> 202 {"id":7,"created":true}
+curl localhost:4100/analyses/7            # state, result (points, fits, projection, summary)
+npm run eval:analysis                     # accuracy on known-answer samples -> docs/analysis-results.md
+```
 
 ## Architecture
 
@@ -85,7 +117,7 @@ npx cage calibrate            # machine speed + noise -> time-limit multiplier
 npx cage stability <id> --runs 200
 npx cage explain <id>
 npm test                      # unit tests (no Docker needed)
-npm run test:integration      # real Postgres + Docker
+npm run test:integration      # real Postgres + Docker (best with DATABASE_URL pointing at a separate database)
 npm run bench                 # -> docs/benchmarks.md
 npm run chaos                 # random worker/container kills under load
 ```
@@ -113,7 +145,7 @@ curl localhost:4100/metrics               # queue depth, in-flight, verdicts, wa
 
 Errors always look like `{"error":{"code":"validation_error","message":"...","details":[...]}}`.
 
-Endpoints: `POST/GET /problems`, `GET/PUT/DELETE /problems/:id`, `POST/GET /submissions`,
+Endpoints: `POST/GET /problems`, `POST/GET /submissions/:id/analyses`, `GET /analyses/:id`, `GET/PUT/DELETE /problems/:id`, `POST/GET /submissions`,
 `GET /submissions/:id`, `POST/GET /contests`, `GET/PUT/DELETE /contests/:id`,
 `GET /contests/:id/leaderboard`, `GET /contests/:id/leaderboard/stream`, `GET /health`, `GET /metrics`.
 
@@ -131,6 +163,7 @@ Endpoints: `POST/GET /problems`, `GET/PUT/DELETE /problems/:id`, `POST/GET /subm
 | Container memory resized with `docker update` after compile | Compiler needs 768 MB; the program gets exactly its limit | ~80 ms per submission |
 | Random uid per container | `RLIMIT_NPROC` is per uid kernel-wide; a shared uid would couple sandboxes | Files in the image must be world-readable |
 | Seccomp: allowlist, SIGSYS for the dangerous 41, EPERM for probed ones | Clear explanation ("blocked syscall") without breaking runtimes/runc | Allowlist must be maintained; the ablation found two gaps |
+| Janitor scoped by `cage.instance` (hash of the database URL) | Two deployments on one Docker daemon must not reap each other's live containers: a task id only means something in its own database (found when the test suite and a dev server killed each other's sandboxes) | Unlabelled legacy containers are only removed by expiry |
 | Custom checker in its own sandbox | Problem-setter code is still code | One extra container per submission |
 
 Decisions taken where the spec was ambiguous (simplest option chosen):
@@ -147,9 +180,10 @@ Decisions taken where the spec was ambiguous (simplest option chosen):
 - Testcases live in Postgres; fine for KB–MB tests, not for huge inputs.
 - All numbers come from one Windows laptop running Docker Desktop. Native Linux will differ.
 - Feature E (code similarity) was not built.
+- The analysers only see inputs the problem's generator produces; "no counterexample" is evidence, not proof.
 
 ## Docs
 
 [SECURITY.md](docs/SECURITY.md) · [FILES.md](docs/FILES.md) · [ORIGINALITY.md](docs/ORIGINALITY.md) ·
 [INTERVIEW.md](docs/INTERVIEW.md) · [RESUME.md](docs/RESUME.md) · [benchmarks.md](docs/benchmarks.md) ·
-[ablation-results.md](docs/ablation-results.md)
+[ablation-results.md](docs/ablation-results.md) · [analysis-results.md](docs/analysis-results.md)

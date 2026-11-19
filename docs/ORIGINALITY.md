@@ -17,6 +17,24 @@ public documentation as I understand it, not an exhaustive audit of any product.
 | **C. Warm single-use pool** | Pre-forked sandboxes or reused boxes are common for speed. | Pre-started, fully hardened containers that serve **one** submission and are then destroyed; adaptive pool size from queue depth. | `docs/benchmarks.md`: cold start 611 ms vs warm 395 ms p50 to first result. | Pool containers start before the problem is known, so their memory is set with `docker update` at use time (~80 ms). Reusing containers would be faster; I deliberately don't, for isolation. |
 | **D. Verdict explainer** | Verdict + time + memory per test; sometimes checker comments. | Plain-English explanation per test: limit vs measurement, CPU vs wall (busy vs blocked), signals translated (SIGSEGV, OOM SIGKILL, SIGXFSZ, SIGSYS from seccomp, SIGXCPU), first differing line for WA, cleaned compile errors, a note when a borderline re-run happened. | Unit tests for every verdict type (`tests/unit/explain.test.ts`); shown in API responses and `cage explain`. | Heuristic hints; they can be wrong for unusual programs. |
 
+
+## Beyond the verdict: features F and G
+
+Judges answer one question: did the program pass *these* hidden tests? Hidden tests are written by
+people and are often weaker than the problem statement's constraints. F and G probe the program
+itself, using a per-problem **input generator** and a **reference solution** that the problem setter
+supplies, the same artefacts setters already write in tools like Polygon to *create* tests.
+
+| Feature | What judges typically offer | What Cage built | How it was tested | Limits |
+|---|---|---|---|---|
+| **F. Complexity analyser** | Time per test, sometimes a runtime percentile against other users. Nothing about growth. | Runs the submission (and the reference) on generator inputs of doubling size up to the problem's max n, 3 runs per size on the judge's CPU clock. It fits `t = c + b·f(n)` for log n … n³ by relative-error least squares and reports the best class **plus every class within noise** instead of guessing. It projects CPU time at max n and gives a verdict (scales fine / too slow / slower than the reference). | Unit tests on synthetic curves; integration test on real Docker; `npm run eval:analysis` measures accuracy on programs with known complexity → `docs/analysis-results.md`. | Empirical: it measures one generator distribution (worst cases the generator never produces are invisible). O(n) vs O(n log n) is often reported as a band. Needs a generator. |
+| **G. Counterexample finder** | "Wrong Answer on test 7", with the test hidden. | Stress-tests the submission against the reference on generated inputs, smallest first. It shrinks **in the generator's parameter space** (n, value bound), so every candidate input is valid by construction, then shows the smallest failing input with the expected and actual output. The program, reference and generator each run in their own sandbox. Refused during a running contest (it would be an answer oracle). | Unit tests for the search plan; integration test shrinks the Kadane bug to `n = 1`; evaluation on known bugs and known-correct programs → `docs/analysis-results.md`. | Finds only bugs the generator's distribution can reach, within ~400 tests. "Not found" is evidence, not proof. Built-in checkers only. |
+
+What is not new: estimating complexity from timings exists in research tools and small libraries,
+and stress testing against a brute-force solution is a standard competitive-programming technique.
+What Cage adds is doing both **automatically, inside the hardened judge, on the judge's own CPU
+clock**, with stated uncertainty and with an accuracy measured on programs whose answer is known.
+
 ## Things I explicitly did not build
 
 - E (code similarity / winnowing): not built. It was marked as a stretch goal, and I prioritised measurement.

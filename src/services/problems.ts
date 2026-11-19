@@ -6,6 +6,16 @@ import { z } from 'zod';
 import { pool, tx } from '../db';
 import { checkerSchema } from '../judge/checkers';
 import type { ProblemSpec } from '../judge/judge';
+import { LANGUAGES } from '../languages';
+
+const language = z.enum(Object.keys(LANGUAGES) as [string, ...string[]]);
+const program = z.object({
+  language,
+  source: z
+    .string()
+    .min(1)
+    .max(64 * 1024),
+});
 
 export const problemInput = z.object({
   slug: z.string().regex(/^[a-z0-9-]{2,64}$/),
@@ -19,6 +29,10 @@ export const problemInput = z.object({
     .array(z.object({ input: z.string().max(4_000_000), expected: z.string().max(4_000_000) }))
     .min(1)
     .max(200),
+  /** Input generator for the analysers: reads "n maxv seed", prints one valid input. */
+  generator: program.extend({ maxN: z.number().int().min(16).max(10_000_000) }).optional(),
+  /** Trusted correct solution, used by the counterexample finder and as a complexity baseline. */
+  reference: program.optional(),
 });
 export type ProblemInput = z.infer<typeof problemInput>;
 
@@ -31,6 +45,8 @@ interface ProblemRow {
   memory_limit_mb: number;
   output_limit_kb: number;
   checker: ProblemInput['checker'];
+  generator: ProblemInput['generator'] | null;
+  reference: ProblemInput['reference'] | null;
   created_at: Date;
 }
 
@@ -43,6 +59,12 @@ const toApi = (r: ProblemRow) => ({
   memoryLimitMb: r.memory_limit_mb,
   outputLimitKb: r.output_limit_kb,
   checkerMode: r.checker.mode,
+  // Generator and reference are problem-setter secrets: only report whether they exist.
+  analysis: {
+    complexity: r.generator != null,
+    counterexample: r.generator != null && r.reference != null && r.checker.mode !== 'custom',
+    maxN: r.generator?.maxN ?? null,
+  },
   createdAt: r.created_at,
 });
 
@@ -59,9 +81,20 @@ async function writeTestcases(c: import('pg').PoolClient, id: number, p: Problem
 export async function createProblem(p: ProblemInput) {
   return tx(async (c) => {
     const r = await c.query<ProblemRow>(
-      `INSERT INTO problems (slug, title, statement, time_limit_ms, memory_limit_mb, output_limit_kb, checker)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [p.slug, p.title, p.statement, p.timeLimitMs, p.memoryLimitMb, p.outputLimitKb, p.checker],
+      `INSERT INTO problems (slug, title, statement, time_limit_ms, memory_limit_mb, output_limit_kb,
+                             checker, generator, reference)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      [
+        p.slug,
+        p.title,
+        p.statement,
+        p.timeLimitMs,
+        p.memoryLimitMb,
+        p.outputLimitKb,
+        p.checker,
+        p.generator ?? null,
+        p.reference ?? null,
+      ],
     );
     const row = r.rows[0]!;
     await writeTestcases(c, row.id, p);
@@ -73,7 +106,7 @@ export async function updateProblem(id: number, p: ProblemInput) {
   return tx(async (c) => {
     const r = await c.query<ProblemRow>(
       `UPDATE problems SET slug=$2, title=$3, statement=$4, time_limit_ms=$5, memory_limit_mb=$6,
-              output_limit_kb=$7, checker=$8 WHERE id=$1 RETURNING *`,
+              output_limit_kb=$7, checker=$8, generator=$9, reference=$10 WHERE id=$1 RETURNING *`,
       [
         id,
         p.slug,
@@ -83,6 +116,8 @@ export async function updateProblem(id: number, p: ProblemInput) {
         p.memoryLimitMb,
         p.outputLimitKb,
         p.checker,
+        p.generator ?? null,
+        p.reference ?? null,
       ],
     );
     const row = r.rows[0];
@@ -131,4 +166,14 @@ export async function loadProblemSpec(id: number): Promise<ProblemSpec | null> {
     checker: checkerSchema.parse(row.checker),
     testcases: t.rows.map((x) => ({ ord: x.ord, input: x.input, expected: x.expected_output })),
   };
+}
+
+/** Generator + reference for the analysers. Never returned by the API. */
+export async function loadAnalysisPrograms(id: number) {
+  const r = await pool.query<Pick<ProblemRow, 'generator' | 'reference'>>(
+    'SELECT generator, reference FROM problems WHERE id = $1',
+    [id],
+  );
+  const row = r.rows[0];
+  return row ? { generator: row.generator ?? null, reference: row.reference ?? null } : null;
 }

@@ -137,6 +137,44 @@ measured on one Docker Desktop laptop.
 Run the same attack and ablation suite under gVisor (`--runtime=runsc`) to compare containment and
 cost, move testcases to object storage with hashes, add real auth, and benchmark on native Linux.
 
+## Features F and G (complexity analyser, counterexample finder)
+
+**"Isn't this just a clone of LeetCode/Codeforces?"** The execution core is standard and I say so.
+F and G are not things those judges do: they don't tell you your accepted solution is O(n²), and they
+don't hand you the smallest input that breaks it. Both come from one observation: a verdict only covers
+the hidden tests, and hidden tests are often weaker than the constraints. I measured how often
+the analysers are right on programs with known answers (`docs/analysis-results.md`).
+
+**How do you get a complexity class from timings?** I run sizes on a doubling ladder up to max n, 3 runs
+each, median CPU (the same wait4/cgroup clock as judging). For each class f I fit `t = c + b·f(n)` by
+least squares on *relative* error, so the 5 ms and 2 s points count equally; `c` absorbs interpreter
+start-up. The lowest error wins, and every class within noise of it is reported too. That's why
+O(n) vs O(n log n) often shows as a band: over one or two decades of n they really are hard to tell apart.
+
+**Why not just compute the log-log slope?** The constant start-up cost bends the curve. Python's ~15 ms
+start-up makes an O(n) program look flat at small n. Fitting `c` explicitly fixes that. I still report
+the local slope ("×4.2 per doubling") because it's intuitive.
+
+**How does shrinking work without breaking the input format?** I never edit input text. The generator
+takes `n maxv seed` and always prints a valid input, so I shrink the *parameters*, one dimension at a time
+like delta debugging: keep the failing value bound and try every smaller n with 30 seeds, then keep
+that n and lower the value bound. The seeds matter: an int overflow needs three large values in
+one draw, and my first version (fewer seeds spread over every pair) stopped at n = 5. The
+evaluation caught that, and so did my own ground truth, which wrongly said n = 2. Deleting
+tokens from text would break "n, then n numbers" formats and invent fake bugs.
+
+**Security?** The submission, reference and generator each run in their own hardened container, so the
+submission can't read the reference. The reference's outputs on generated inputs are an answer oracle,
+so counterexample search is refused while the submission's contest is running (HTTP 403, tested).
+
+**Why a separate queue table instead of reusing `tasks`?** `tasks` is one-to-one with submissions and
+its finalize writes verdicts. Analyses reuse the same *design* (SKIP LOCKED, lease, attempts as
+fencing token, reaper), but workers claim them only when no judging task waits, because judging is
+latency-sensitive and analyses aren't.
+
+**Limits?** Both only see what the generator produces: an adversarial worst case it never generates
+is invisible. "No counterexample" is evidence, not proof. Custom checkers aren't supported for G.
+
 ## 5-minute live demo (dashboard at http://localhost:4100/)
 
 1. **Live system**: everything is green and the queue is empty. Point out the "Fenced writes" and "Reaper requeues"
@@ -149,3 +187,8 @@ cost, move testcases to object storage with hashes, add real auth, and benchmark
 4. **Proof**: the ablation matrix is the key slide. "I removed one flag at a time; 9 of 11 are proven
    necessary by an attack that escapes, and the 2 that aren't are labelled honestly."
 5. **Leaderboard**: submit with the contest selected and watch the board update via SSE without a refresh.
+6. **Beyond the verdict** (the part no mainstream judge does): on Run code, pick *Distinct values* and the
+   "AC but O(n²)" preset. It's **Accepted**. Click "Analyse complexity": the chart shows it climbing twice as steeply as
+   the reference, and the projection says it would need minutes at the real max n. Then pick
+   *Maximum subarray sum* with the "AC but wrong — Kadane from 0" preset. It's **Accepted** too. Click "Find
+   counterexample" and get `1 / -1`: expected -1, got 0.

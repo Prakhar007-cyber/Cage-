@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { config } from '../config';
 import { pool } from '../db';
 import { docker } from '../sandbox/docker';
+import * as analyses from '../services/analyses';
 import * as contests from '../services/contests';
 import { collectMetrics } from '../services/metrics';
 import * as problems from '../services/problems';
@@ -85,6 +86,22 @@ export function routes(hub: LeaderboardHub): Router {
       req.query,
     );
     res.json(await submissions.listSubmissions(q));
+  });
+
+  // ---- analyses (complexity analyser, counterexample finder) ----
+  r.post('/submissions/:id/analyses', rateLimiter(config.rateLimitPerMin), async (req, res) => {
+    const id = parse(idParam, req.params.id);
+    const { kind } = parse(z.object({ kind: z.enum(['complexity', 'counterexample']) }), req.body);
+    const a = await analyses.requestAnalysis(id, kind);
+    res.status(a.created ? 202 : 200).json(a);
+  });
+  r.get('/submissions/:id/analyses', async (req, res) => {
+    res.json(await analyses.listAnalyses(parse(idParam, req.params.id)));
+  });
+  r.get('/analyses/:id', async (req, res) => {
+    const a = await analyses.getAnalysis(parse(idParam, req.params.id));
+    if (!a) throw notFound('analysis');
+    res.json(a);
   });
 
   // ---- contests ----

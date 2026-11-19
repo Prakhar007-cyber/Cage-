@@ -3,6 +3,7 @@
  * start-up of each tab's module. Tabs share one page so polling and SSE keep running in the
  * background while you switch between them during a demo.
  */
+import { initAnalysis } from './analysis.js';
 import { initBoard } from './board.js';
 import { initLab } from './lab.js';
 import { initOverview } from './overview.js';
@@ -19,6 +20,7 @@ function showTab() {
 window.addEventListener('hashchange', showTab);
 showTab();
 initOverview();
+initAnalysis();
 initRun();
 void initLab().catch((e) => console.error('lab', e));
 void initBoard().catch((e) => console.error('board', e));

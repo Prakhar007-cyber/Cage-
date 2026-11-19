@@ -3,6 +3,7 @@
  * the verdict mix, and the recent-submissions feed (click a row for the full verdict card).
  * Everything refreshes every 2 s by polling the public API.
  */
+import { analysisPanel, loadExisting } from './analysis.js';
 import { $, ago, api, badge, esc, ms, mb, renderSubmission } from './lib.js';
 
 const VERDICT_ORDER = ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE', 'OLE', 'IE'];
@@ -44,6 +45,11 @@ async function refreshMetrics() {
     tile('Reaper requeues', c.reaper_requeued ?? 0, 'expired leases recovered'),
     tile('Fenced writes', c.stale_completions_rejected ?? 0, 'zombie-worker verdicts rejected'),
     tile('Janitor kills', m.janitorKills, 'orphan containers removed'),
+    tile(
+      'Analyses',
+      (m.analyses?.queued ?? 0) + (m.analyses?.running ?? 0),
+      `waiting/running · ${m.analyses?.done ?? 0} done · ${m.analyses?.failed ?? 0} failed`,
+    ),
     tile('Warm pool', pool ? pool.warmHits : '—', `hits · idle: ${esc(idle)}`),
   ].join('');
 
@@ -80,9 +86,13 @@ async function refreshFeed() {
 
 export async function openSubmission(id) {
   const dlg = $('#detail');
-  $('#detail-body').innerHTML = '<p class="muted">Loading…</p>';
+  const body = $('#detail-body');
+  body.innerHTML = '<p class="muted">Loading…</p>';
   dlg.showModal();
-  $('#detail-body').innerHTML = renderSubmission(await api(`/submissions/${id}`));
+  const s = await api(`/submissions/${id}`);
+  const problem = await api(`/problems/${s.problemId}`).catch(() => null);
+  body.innerHTML = renderSubmission(s) + analysisPanel(s, problem);
+  void loadExisting(s.id, body);
 }
 
 export function initOverview() {

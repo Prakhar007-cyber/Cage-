@@ -14,3 +14,9 @@
   janitor) and a warm pool of single-use containers (**611 → 395 ms** p50 to first result). A chaos test
   that SIGKILLed workers 7 times and killed 8 containers still ended with all 60 submissions judged
   **exactly once with 0 wrong verdicts**. *[docs/benchmarks.md]*
+- Went beyond pass/fail verdicts with two analysers that catch what weak hidden tests miss. An
+  **empirical complexity analyser** fits CPU time over doubling input sizes (relative-error least squares, with
+  the uncertainty band reported) and projects runtime at the maximum n: **10/12 known-complexity programs
+  classified within band, 0 wrong**. A **counterexample finder** stress-tests against a reference and shrinks
+  to the smallest failing input: **6/6 bugs found, 0 false alarms**, e.g. Kadane's bug reduced to `n = 1, [-1]`
+  in 3 s. *[docs/analysis-results.md]*

@@ -3,7 +3,7 @@
  *
  * Several Worker instances can run in one process (each is an async loop; the parallel work
  * happens inside Docker), and several processes can run side by side: SKIP LOCKED keeps them
- * from stepping on each other. stop() is graceful: no new claims, the in-flight job finishes.
+ * from stepping on each other. When no judging task waits, a worker runs one background analysis. stop() is graceful: no new claims, the in-flight job finishes.
  */
 import { randomBytes } from 'node:crypto';
 import os from 'node:os';
@@ -13,6 +13,8 @@ import { judge } from '../judge/judge';
 import { loadMachineMultiplier } from '../judge/timing';
 import { InfraError, type SandboxProvider } from '../sandbox/sandbox';
 import { loadProblemSpec } from '../services/problems';
+import { claimAnalysis } from './analyses';
+import { processAnalysis } from './analysisJob';
 import { claim, finalize, renewLease, retryOrDeadLetter, type ClaimedTask } from './tasks';
 
 export interface WorkerOptions {
@@ -55,12 +57,25 @@ export class Worker {
         this.log(`claim failed: ${String(e)}`);
       }
       if (!task) {
+        // Idle: background analyses run only when no judging task is waiting.
+        if (await this.tryAnalysis()) continue;
         await new Promise((r) => setTimeout(r, this.opts.pollMs ?? 200));
         continue;
       }
       await this.process(task);
       this.processed++;
     }
+  }
+
+  private async tryAnalysis(): Promise<boolean> {
+    const a = await claimAnalysis(this.id).catch(() => null);
+    if (!a) return false;
+    await processAnalysis(a, {
+      provider: this.opts.provider,
+      machineMultiplier: this.multiplier,
+      log: (m) => this.log(m),
+    });
+    return true;
   }
 
   async process(task: ClaimedTask): Promise<void> {

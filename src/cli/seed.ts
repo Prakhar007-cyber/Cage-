@@ -1,10 +1,12 @@
 /**
  * seed.ts — demo data for `cage seed`: an A+B problem, a float-checker problem, a problem
- * designed for timing-stability experiments, and a running contest. Idempotent by slug.
+ * designed for timing-stability experiments, two analyser demo problems (seedAnalysis.ts) and a
+ * running contest. Idempotent: problems by slug, the contest only if none is running.
  */
 import { pool } from '../db';
 import { createContest } from '../services/contests';
 import { createProblem, type ProblemInput } from '../services/problems';
+import { analysisDemo } from './seedAnalysis';
 
 const rnd = (n: number) => Math.floor(Math.random() * n);
 
@@ -51,7 +53,7 @@ const demo: ProblemInput[] = [
 
 export async function seed(): Promise<void> {
   const ids: Record<string, number> = {};
-  for (const p of demo) {
+  for (const p of [...demo, ...analysisDemo]) {
     const existing = await pool.query<{ id: number }>('SELECT id FROM problems WHERE slug = $1', [
       p.slug,
     ]);
@@ -59,6 +61,13 @@ export async function seed(): Promise<void> {
     console.log(`problem ${p.slug} -> id ${ids[p.slug]}`);
   }
   const now = Date.now();
+  const running = await pool.query<{ id: number }>(
+    `SELECT id FROM contests WHERE title = 'Demo contest' AND starts_at <= now() AND ends_at > now()`,
+  );
+  if (running.rows[0]) {
+    console.log(`contest "Demo contest" already running -> id ${running.rows[0].id}`);
+    return;
+  }
   const c = await createContest({
     title: 'Demo contest',
     startsAt: new Date(now - 60_000),
