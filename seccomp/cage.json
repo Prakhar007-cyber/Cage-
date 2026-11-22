@@ -259,7 +259,10 @@
     "wait4",
     "waitid",
     "write",
-    "writev"
+    "writev",
+    "sched_setparam",
+    "sched_setscheduler",
+    "sched_setattr"
    ],
    "action": "SCMP_ACT_ALLOW"
   },

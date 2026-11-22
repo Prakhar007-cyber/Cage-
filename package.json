@@ -20,6 +20,7 @@
     "test:integration": "vitest run tests/integration",
     "test:all": "vitest run",
     "bench": "tsx scripts/bench.ts",
+    "bench:languages": "tsx scripts/langBench.ts",
     "eval:analysis": "tsx scripts/analysisEval.ts",
     "chaos": "tsx scripts/chaos.ts",
     "typecheck": "tsc --noEmit",

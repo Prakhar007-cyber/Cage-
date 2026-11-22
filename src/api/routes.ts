@@ -6,6 +6,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { config } from '../config';
 import { pool } from '../db';
+import { LANGUAGES } from '../languages';
 import { docker } from '../sandbox/docker';
 import * as analyses from '../services/analyses';
 import * as contests from '../services/contests';
@@ -34,6 +35,19 @@ export function routes(hub: LeaderboardHub): Router {
 
   r.get('/metrics', async (_req, res) => {
     res.json(await collectMetrics());
+  });
+
+  r.get('/languages', (_req, res) => {
+    res.json(
+      Object.values(LANGUAGES).map((l) => ({
+        id: l.id,
+        name: l.name,
+        sourceFile: l.sourceFile,
+        compiled: l.compile !== null,
+        timeMultiplier: l.timeMultiplier,
+        memoryOverheadMb: l.memoryOverheadMb,
+      })),
+    );
   });
 
   // ---- problems ----

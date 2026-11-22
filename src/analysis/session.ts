@@ -6,7 +6,7 @@
  * is destroyed on close(). Three sessions never share a container, so the submission cannot see
  * or tamper with the reference solution or the generator (both are problem-setter secrets).
  */
-import { COMPILE_LIMITS, getLanguage, type Language } from '../languages';
+import { COMPILE_LIMITS, getLanguage, runCommand, type Language } from '../languages';
 import type { RunResult, RunSpec } from '../sandbox/protocol';
 import { execBatch, setMemory, type Container, type SandboxProvider } from '../sandbox/sandbox';
 import { compile } from '../judge/steps';
@@ -39,6 +39,8 @@ export class ProgramSession {
     private readonly c: Container,
     private readonly provider: SandboxProvider,
     readonly limits: SessionLimits,
+    /** The problem's own memory limit (before runtime overhead): the JVM heap size. */
+    private readonly heapMb: number,
   ) {}
 
   static async open(
@@ -55,10 +57,14 @@ export class ProgramSession {
       taskId: opts.label,
       lifetimeS: 1200,
     });
-    const s = new ProgramSession(name, lang, c, opts.provider, {
-      ...limits,
-      memoryMb: memLimitMb,
-    });
+    const s = new ProgramSession(
+      name,
+      lang,
+      c,
+      opts.provider,
+      { ...limits, memoryMb: memLimitMb },
+      limits.memoryMb,
+    );
     try {
       s.files = { [lang.sourceFile]: prog.source };
       if (lang.compile) {
@@ -77,7 +83,7 @@ export class ProgramSession {
   private spec(id: string, stdin: string): RunSpec {
     return {
       id,
-      cmd: this.lang.run,
+      cmd: runCommand(this.lang, this.heapMb),
       stdin,
       cpuKillS: cpuKillSeconds(this.limits.cpuMs),
       wallLimitS: wallLimitSeconds(this.limits.cpuMs),

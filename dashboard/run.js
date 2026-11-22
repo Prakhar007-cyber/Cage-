@@ -24,7 +24,16 @@ function fillPresets() {
 }
 
 async function loadSelectors() {
-  const [list, contests] = await Promise.all([api('/problems'), api('/contests')]);
+  const [list, contests, languages] = await Promise.all([
+    api('/problems'),
+    api('/contests'),
+    api('/languages'),
+  ]);
+  // Languages come from the server (src/languages.ts), so a new language needs no UI change.
+  $('#lang').innerHTML = languages
+    .map((l) => `<option value="${esc(l.id)}">${esc(l.name)}</option>`)
+    .join('');
+  $('#lang').value = 'python';
   const order = (p) => (FEATURED.includes(p.slug) ? FEATURED.indexOf(p.slug) : 99);
   problems = [...list].sort((a, b) => order(a) - order(b) || a.id - b.id);
   $('#problem').innerHTML = problems

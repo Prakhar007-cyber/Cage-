@@ -37,6 +37,41 @@ const SUM = {
     'MLE — growing array': 'const a = [];\nfor (;;) a.push(new Array(1e6).fill(7));\n',
     'RE — throw': 'throw new Error("boom");\n',
   },
+  java: {
+    'AC — correct (class must be Main)':
+      'import java.util.*;\n\npublic class Main {\n  public static void main(String[] args) {\n    Scanner in = new Scanner(System.in);\n    long a = in.nextLong(), b = in.nextLong();\n    System.out.println(a + b);\n  }\n}\n',
+    'WA — constant':
+      'public class Main {\n  public static void main(String[] args) {\n    System.out.println(42);\n  }\n}\n',
+    'RE — array index':
+      'public class Main {\n  public static void main(String[] args) {\n    int[] x = new int[1];\n    System.out.println(x[5]);\n  }\n}\n',
+    'CE — type error':
+      'public class Main {\n  public static void main(String[] args) {\n    int x = "no";\n  }\n}\n',
+  },
+  go: {
+    'AC — correct':
+      'package main\n\nimport (\n\t"bufio"\n\t"fmt"\n\t"os"\n)\n\nfunc main() {\n\tr := bufio.NewReader(os.Stdin)\n\tvar a, b int64\n\tfmt.Fscan(r, &a, &b)\n\tfmt.Println(a + b)\n}\n',
+    'WA — constant': 'package main\n\nimport "fmt"\n\nfunc main() { fmt.Println(42) }\n',
+    'RE — index out of range':
+      'package main\n\nimport "fmt"\n\nfunc main() {\n\tvar a []int\n\tfmt.Println(a[3])\n}\n',
+    'CE — syntax error': 'package main\n\nfunc main() { x := }\n',
+  },
+  csharp: {
+    'AC — correct':
+      'using System;\n\nclass Program {\n  static void Main() {\n    var p = Console.ReadLine().Split();\n    Console.WriteLine(long.Parse(p[0]) + long.Parse(p[1]));\n  }\n}\n',
+    'WA — constant':
+      'using System;\n\nclass Program {\n  static void Main() { Console.WriteLine(42); }\n}\n',
+    'RE — index out of range':
+      'class Program {\n  static void Main() {\n    int[] a = new int[1];\n    System.Console.WriteLine(a[5]);\n  }\n}\n',
+    'CE — type error': 'class Program {\n  static void Main() { int x = "no"; }\n}\n',
+  },
+  rust: {
+    'AC — correct':
+      'use std::io::Read;\n\nfn main() {\n    let mut s = String::new();\n    std::io::stdin().read_to_string(&mut s).unwrap();\n    let v: Vec<i64> = s.split_whitespace().map(|x| x.parse().unwrap()).collect();\n    println!("{}", v[0] + v[1]);\n}\n',
+    'WA — constant': 'fn main() {\n    println!("42");\n}\n',
+    'TLE — loop (black_box stops LLVM deleting it)':
+      'fn main() {\n    let mut x: u64 = 0;\n    loop {\n        x = std::hint::black_box(x.wrapping_add(1));\n        if x == 0 { break; }\n    }\n    println!("{}", x);\n}\n',
+    'CE — type error': 'fn main() {\n    let x: i32 = "no";\n}\n',
+  },
 };
 
 const DISTINCT = {

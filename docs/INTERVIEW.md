@@ -73,7 +73,7 @@ is crossed it kills the process group, and the verdict is OLE. The host also cap
 will read from `docker exec`.
 
 **13. What does your seccomp profile do beyond Docker's default?**
-It's an allowlist (default EPERM). 48 dangerous syscalls (ptrace, process_vm_*, mount, unshare, setns, bpf,
+It's an allowlist (default EPERM). 41 dangerous syscalls (ptrace, process_vm_*, mount, unshare, setns, bpf,
 keyctl, perf_event_open, kexec, reboot, userfaultfd, ...) kill the process with SIGSYS so the
 explainer can say "blocked system call". `clone` is only allowed without namespace flags, and
 `clone3`/io_uring return ENOSYS so runtimes fall back. The ablation shows the concrete difference:
@@ -174,6 +174,23 @@ latency-sensitive and analyses aren't.
 
 **Limits?** Both only see what the generator produces: an adversarial worst case it never generates
 is invisible. "No counterexample" is evidence, not proof. Custom checkers aren't supported for G.
+
+## Adding languages (Java, Go, C#, Rust)
+
+**What did adding a language actually take?** One entry in `src/languages.ts` and one Dockerfile; the judge
+never branches on language names. Each language was tested for every verdict under full hardening, and each surfaced
+something real:
+- **Go:** `go build` needs a *writable* build cache. In a fresh container it recompiled the standard library
+  every time (21 s of CPU at 1 CPU). A pre-warmed read-only cache was silently ignored (I measured it: still 21 s).
+  The fix calls the compiler and linker directly against a standard library precompiled into the image: 91 ms.
+- **Java:** a loop that allocates nothing was judged MLE at 176 MB, though the same program measured 37 MB alone.
+  JVM RSS includes memory-mapped JDK files that grow as classes load and the JIT runs. Now the heap (`-Xmx`)
+  is exactly the problem limit (OutOfMemoryError → MLE) and the JVM itself gets +160 MB.
+- **C#:** a correct program got WA. Mono printed `pthread_setschedparam failed` **to stdout** because my seccomp
+  profile denied `sched_setscheduler`. I allowed it (the kernel still blocks raising priority without CAP_SYS_NICE)
+  and re-ran the attack suite: 41/41.
+- **Rust:** my TLE test program finished in 2 ms. LLVM had proved the loop's result and deleted the loop.
+  `std::hint::black_box` keeps it.
 
 ## 5-minute live demo (dashboard at http://localhost:4100/)
 

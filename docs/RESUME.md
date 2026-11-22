@@ -1,6 +1,6 @@
 # Resume bullets (every number is measured; sources in brackets)
 
-**Cage: sandboxed code-execution and judging engine** (TypeScript, Node.js, PostgreSQL, Docker, Python)
+**Cage: sandboxed code-execution and judging engine for 7 languages** (TypeScript, Node.js, PostgreSQL, Docker, Python)
 
 - Built a hardened Docker sandbox (custom seccomp allowlist, no network, read-only root, cgroup
   limits, non-root random uid) and a 41-program attack suite. Then wrote an **ablation harness that

@@ -7,7 +7,10 @@
  *            problem-setter code, so it is compiled once per submission and run inside its OWN
  *            sandbox container with `checker in_N exp_N out_N`; exit 0 = AC, 1 = WA, else IE.
  */
-import { COMPILE_LIMITS, getLanguage, type Language } from '../languages';
+import { COMPILE_LIMITS, getLanguage, runCommand, type Language } from '../languages';
+
+/** Checkers run in a 768 MB container (COMPILE_LIMITS); a JVM checker gets this heap. */
+const CHECKER_HEAP_MB = 512;
 import type { RunResult } from '../sandbox/protocol';
 import { execBatch, setMemory, type Container } from '../sandbox/sandbox';
 import { checkBuiltin, type CheckerConfig, type CheckResult } from './checkers';
@@ -91,7 +94,12 @@ export async function runCheckers(
     stopOnFailure: false,
     runs: ok.map((p) => ({
       id: String(p.t.ord),
-      cmd: [...lang.run, `in_${p.t.ord}`, `exp_${p.t.ord}`, `out_${p.t.ord}`],
+      cmd: [
+        ...runCommand(lang, CHECKER_HEAP_MB),
+        `in_${p.t.ord}`,
+        `exp_${p.t.ord}`,
+        `out_${p.t.ord}`,
+      ],
       stdin: '',
       cpuKillS: 5,
       wallLimitS: 10,

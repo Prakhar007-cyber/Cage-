@@ -8,7 +8,7 @@
  * This module has no database access: it can be called by the worker, `cage attack`, and
  * `cage stability` alike.
  */
-import { COMPILE_LIMITS, getLanguage } from '../languages';
+import { COMPILE_LIMITS, getLanguage, runCommand } from '../languages';
 import type { Hardening } from '../sandbox/hardening';
 import type { RunResult, RunSpec } from '../sandbox/protocol';
 import {
@@ -146,7 +146,7 @@ export async function judge(
 
     const spec = (t: Testcase): RunSpec => ({
       id: String(t.ord),
-      cmd: lang.run,
+      cmd: runCommand(lang, problem.memoryLimitMb),
       stdin: t.input,
       cpuKillS: cpuKillSeconds(cpuLimitMs),
       wallLimitS: wallLimitSeconds(cpuLimitMs),

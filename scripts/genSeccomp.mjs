@@ -23,7 +23,12 @@ statfs statx symlink symlinkat sync sync_file_range syncfs sysinfo tee tgkill ti
 timer_getoverrun timer_gettime timer_settime timerfd_create timerfd_gettime timerfd_settime times tkill truncate
 umask uname unlink unlinkat utime utimensat utimes vfork vmsplice wait4 waitid write writev`
     .split(/\s+/)
-    .filter(Boolean);
+    .filter(Boolean)
+    // Added for Mono, which sets its threads' priority and prints a warning onto STDOUT when that
+    // fails (corrupting the answer). Safe: raising priority or real-time policies still need
+    // CAP_SYS_NICE (dropped) or RLIMIT_RTPRIO > 0 (Docker's default is 0); a program can only
+    // lower its own priority, which hurts no one else.
+    .concat(['sched_setparam', 'sched_setscheduler', 'sched_setattr']);
 
 // Syscalls that have no business in a judge submission. KILL_PROCESS makes the program die with SIGSYS,
 // which the verdict explainer reports as "blocked system call", instead of a silent EPERM.

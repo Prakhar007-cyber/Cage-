@@ -18,7 +18,7 @@ what Cage explicitly does **not** defend against, and what a production deployme
 | Network | `--network none` | exfiltration, downloads, attacking other hosts | `net_tcp_listener`, `net_udp_listener` reach the listener (internet/DNS still blocked by `--internal`) |
 | Filesystem | `--read-only` + 64 MB `--tmpfs /work` | modifying the image, filling the host disk via the container layer | `disk_fill_layer` writes 104 MB to the host disk through `/tmp` |
 | Capabilities | `--cap-drop ALL` | raw sockets, chown, kill-any, mount, ... if code ever ran as root | none: no attack escapes with only this weakened (non-root + no setuid binaries already cover it) |
-| Syscalls | custom seccomp allowlist (`seccomp/cage.json`) | ptrace, process_vm_*, mount, unshare/setns, bpf, keyctl, perf_event_open, kexec, reboot, io_uring, ... (48 syscalls kill with SIGSYS) | `ptrace` attaches to a process (Docker default profile allows ptrace on modern kernels) |
+| Syscalls | custom seccomp allowlist (`seccomp/cage.json`) | ptrace, process_vm_*, mount, unshare/setns, bpf, keyctl, perf_event_open, kexec, reboot, io_uring, ... (41 syscalls kill with SIGSYS; the 7 new-mount-API calls return EPERM) | `ptrace` attaches to a process (Docker default profile allows ptrace on modern kernels) |
 | Processes | `--pids-limit 64` | fork bombs, zombie floods | `pids_probe` holds 150 processes, `zombies` creates 150 zombies |
 | Memory | `--memory` = limit + headroom | memory bombs (OOM-kill inside the container's cgroup only) | `memory_bomb` touches 600 MB under a 256 MB limit |
 | Swap | `--memory-swap` = `--memory` | escaping the memory limit by swapping (and thrashing the disk) | `memory_bomb`, `cgroup_probe` exceed `memory.max` by swapping |
@@ -88,6 +88,13 @@ flag is useless.
    seven syscalls now return EPERM instead of killing the process; they are still denied.
 
 Both only appeared because the matrix runs configurations nobody uses day to day.
+
+3. **`sched_setscheduler` / `sched_setparam` / `sched_setattr` were denied (EPERM).** Adding C# found it:
+   Mono sets its threads' priority and, when that fails, prints a warning **to stdout**, corrupting
+   the answer (a correct program got WA). They are now allowed, because the kernel already forbids
+   anything harmful: raising priority or real-time policies need `CAP_SYS_NICE` (dropped) or
+   `RLIMIT_RTPRIO > 0` (Docker's default is 0), so a program can only lower its own priority.
+   The full attack suite was re-run afterwards: still 41/41 contained.
 
 ## Safety of `cage attack` and `cage ablate`
 

@@ -30,6 +30,14 @@ describe('dashboard', () => {
     expect(await page.text()).toContain('<title>Cage Dashboard</title>');
   });
 
+  it('lists every supported language for the language picker', async () => {
+    const langs = await (await fetch(`${base}/languages`)).json();
+    expect(langs.map((l: { id: string }) => l.id).sort()).toEqual(
+      ['cpp', 'csharp', 'go', 'java', 'javascript', 'python', 'rust'].sort(),
+    );
+    expect(langs.find((l: { id: string }) => l.id === 'java').sourceFile).toBe('Main.java');
+  });
+
   it('reads measured results and the ablation matrix from the docs', async () => {
     const p = await (await fetch(`${base}/dashboard/api/proof`)).json();
     expect(p.attacks.length).toBeGreaterThan(30);

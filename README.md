@@ -1,6 +1,7 @@
 # Cage
 
-A sandboxed code-execution and judging engine (C++17, Python 3, JavaScript) whose **security and
+A sandboxed code-execution and judging engine for **7 languages** (C++17, Python, JavaScript, Java,
+Go, C#, Rust) whose **security and
 fairness claims are provable and measurable**: it ships with a 41-program attack suite, an ablation
 matrix that shows which attack each hardening flag stops, a measured verdict flip rate, and a
 plain-English verdict explainer. It also goes **beyond the verdict**: a complexity analyser that
@@ -24,7 +25,8 @@ input that breaks an accepted-but-wrong one.
 | Chaos | 60 submissions, 7 worker SIGKILLs + 8 container kills: **all terminal, each verdict written exactly once, 0 wrong** |
 | Complexity analyser | 12 programs of known complexity: true class inside the reported band **10/12**, **0 wrong**, 2 honestly declined as "too fast to measure" ([details](docs/analysis-results.md)) |
 | Counterexample finder | 8 programs: **6/6 bugs found, 0 false alarms** on 2 correct ones; smallest possible input reached 5/6 times, in 3–26 s |
-| Tests | 74 unit + 37 integration tests (real Postgres + Docker) |
+| Languages | 7, each verified for AC/WA/TLE/MLE/RE/CE under full hardening; per-language compile CPU, start-up CPU and memory measured ([table](docs/languages.md)) |
+| Tests | 76 unit + 62 integration tests (real Postgres + Docker) |
 
 ## Web dashboard
 
@@ -103,7 +105,7 @@ Requirements: Docker (Desktop on Windows/macOS, or Engine on Linux, cgroup v2), 
 ```bash
 docker compose up -d          # Postgres on 127.0.0.1:55432
 npm install
-npm run images                # builds cage-cpp:1, cage-python:1, cage-node:1
+npm run images                # builds the 7 language images (~3.7 GB, first build takes several minutes)
 npx cage migrate && npx cage seed
 npm run dev                   # API + dashboard on http://localhost:4100 + 2 workers + reaper + janitor + warm pool
 ```
@@ -119,6 +121,7 @@ npx cage explain <id>
 npm test                      # unit tests (no Docker needed)
 npm run test:integration      # real Postgres + Docker (best with DATABASE_URL pointing at a separate database)
 npm run bench                 # -> docs/benchmarks.md
+npm run bench:languages       # per-language compile/run cost -> docs/languages.md
 npm run chaos                 # random worker/container kills under load
 ```
 
@@ -164,6 +167,8 @@ Endpoints: `POST/GET /problems`, `POST/GET /submissions/:id/analyses`, `GET /ana
 | Random uid per container | `RLIMIT_NPROC` is per uid kernel-wide; a shared uid would couple sandboxes | Files in the image must be world-readable |
 | Seccomp: allowlist, SIGSYS for the dangerous 41, EPERM for probed ones | Clear explanation ("blocked syscall") without breaking runtimes/runc | Allowlist must be maintained; the ablation found two gaps |
 | Janitor scoped by `cage.instance` (hash of the database URL) | Two deployments on one Docker daemon must not reap each other's live containers: a task id only means something in its own database (found when the test suite and a dev server killed each other's sandboxes) | Unlabelled legacy containers are only removed by expiry |
+| Go: compiler + linker called directly against a standard library precompiled into the image | `go build` needs a writable cache; a fresh container recompiled `fmt`/`os`/… every time (measured 21 s CPU at 1 CPU; a read-only pre-warmed cache is silently ignored). Now 91 ms | Single-file `main` package, no modules |
+| Java heap `-Xmx` = problem limit, +160 MB for the JVM itself | JVM RSS includes memory-mapped JDK files; the same allocation-free loop measured 37–176 MB, which must not become a false MLE | Java effectively judged on heap (OutOfMemoryError → MLE) |
 | Custom checker in its own sandbox | Problem-setter code is still code | One extra container per submission |
 
 Decisions taken where the spec was ambiguous (simplest option chosen):
@@ -180,10 +185,12 @@ Decisions taken where the spec was ambiguous (simplest option chosen):
 - Testcases live in Postgres; fine for KB–MB tests, not for huge inputs.
 - All numbers come from one Windows laptop running Docker Desktop. Native Linux will differ.
 - Feature E (code similarity) was not built.
+- Language constraints: Java's public class must be `Main`; C# runs on Mono (C# 7, not the .NET SDK, which needs a
+  project file and a NuGet restore per build); Go and Rust programs are single files using only the standard library.
 - The analysers only see inputs the problem's generator produces; "no counterexample" is evidence, not proof.
 
 ## Docs
 
 [SECURITY.md](docs/SECURITY.md) · [FILES.md](docs/FILES.md) · [ORIGINALITY.md](docs/ORIGINALITY.md) ·
 [INTERVIEW.md](docs/INTERVIEW.md) · [RESUME.md](docs/RESUME.md) · [benchmarks.md](docs/benchmarks.md) ·
-[ablation-results.md](docs/ablation-results.md) · [analysis-results.md](docs/analysis-results.md)
+[ablation-results.md](docs/ablation-results.md) · [analysis-results.md](docs/analysis-results.md) · [languages.md](docs/languages.md)
