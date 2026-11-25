@@ -23,10 +23,10 @@ input that breaks an accepted-but-wrong one.
 | Warm pool | first-result latency p50 **611 ms cold → 395 ms warm** (single-use containers) |
 | Throughput | 0.94 / 1.27 / 1.54 submissions/s with 1 / 2 / 4 workers (5-test A+B, Docker Desktop daemon-bound) |
 | Chaos | 60 submissions, 7 worker SIGKILLs + 8 container kills: **all terminal, each verdict written exactly once, 0 wrong** |
-| Complexity analyser | 12 programs of known complexity: true class inside the reported band **10/12**, **0 wrong**, 2 honestly declined as "too fast to measure" ([details](docs/analysis-results.md)) |
+| Complexity analyser | 12 programs of known complexity: true class inside the reported band **11/12**, **0 wrong**, 1 honestly declined as "too fast to measure" ([details](docs/analysis-results.md)) |
 | Counterexample finder | 8 programs: **6/6 bugs found, 0 false alarms** on 2 correct ones; smallest possible input reached 5/6 times, in 3–26 s |
 | Languages | 7, each verified for AC/WA/TLE/MLE/RE/CE under full hardening; per-language compile CPU, start-up CPU and memory measured ([table](docs/languages.md)) |
-| Tests | 76 unit + 62 integration tests (real Postgres + Docker) |
+| Tests | 77 unit + 89 integration tests (real Postgres + Docker) |
 
 ## Web dashboard
 

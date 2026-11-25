@@ -47,6 +47,8 @@ export interface ComplexityFit {
   fits: ModelFit[];
   /** Local growth exponent between the two largest sizes (≈1 linear, ≈2 quadratic). */
   localExponent: number | null;
+  /** Smallest n used for fitting (the signal region; see fitComplexity). */
+  fittedFromN: number | null;
 }
 
 /** Below this much growth (ms) across the whole range, timing noise dominates. */
@@ -95,18 +97,36 @@ const FLAT: ComplexityFit = {
   ambiguousWith: [],
   fits: [],
   localExponent: null,
+  fittedFromN: null,
 };
 /** A band of best + 3 more classes (4 of 5) carries no information. */
 const MAX_AMBIGUOUS = 3;
 
+/** A point is in the signal region when its CPU time is at least this multiple of the floor. */
+export const SIGNAL_FACTOR = 4;
+
+/**
+ * Small sizes mostly measure start-up (interpreter, JVM, input header), and for JIT runtimes
+ * the cost PER STEP also falls as n grows (interpreted → compiled), which flattens the curve.
+ * Measured on Java: an O(n²) loop read 27–54 ms over a 250× range of n before growing ×2, ×2.9,
+ * ×3.7 per doubling, and fitting every point called it O(n). So when at least 3 points are
+ * ≥ SIGNAL_FACTOR × the floor, only those are fitted; otherwise all points are.
+ */
+export function signalRegion(pts: Point[]): Point[] {
+  const floor = Math.max(1, Math.min(...pts.map((p) => p.cpuMs)));
+  const signal = pts.filter((p) => p.cpuMs >= Math.max(SIGNAL_FACTOR * floor, floor + FLAT_MS));
+  return signal.length >= 3 ? signal : pts;
+}
+
 export function fitComplexity(points: Point[]): ComplexityFit | null {
-  const pts = [...points].sort((a, b) => a.n - b.n);
-  if (pts.length < 3) return null;
-  const times = pts.map((p) => p.cpuMs);
-  const last = pts.at(-1)!;
-  const prev = pts.at(-2)!;
+  const all = [...points].sort((a, b) => a.n - b.n);
+  if (all.length < 3) return null;
+  const times = all.map((p) => p.cpuMs);
   const growth = Math.max(...times) - Math.min(...times);
   if (growth < FLAT_MS) return FLAT;
+  const pts = signalRegion(all);
+  const last = pts.at(-1)!;
+  const prev = pts.at(-2)!;
   const fits = MODELS.map((m) => fitModel(pts, m)).sort((a, b) => a.rmsRelError - b.rmsRelError);
   const best = fits[0]!;
   // Within noise of the winner: CPU-time noise is a few percent (docs/stability-7.md).
@@ -123,7 +143,14 @@ export function fitComplexity(points: Point[]): ComplexityFit | null {
     last.cpuMs - c > 2 && prev.cpuMs - c > 2
       ? Math.log((last.cpuMs - c) / (prev.cpuMs - c)) / Math.log(last.n / prev.n)
       : null;
-  return { best: best.id, label: best.label, ambiguousWith, fits, localExponent };
+  return {
+    best: best.id,
+    label: best.label,
+    ambiguousWith,
+    fits,
+    localExponent,
+    fittedFromN: pts[0]!.n,
+  };
 }
 
 export function modelById(id: string): Model | undefined {

@@ -162,7 +162,14 @@ async function measure(
   if (series.fit) series.band = bandLabel(series.fit);
   const lastN = series.points.at(-1)?.n ?? 0;
   const bestFit = series.fit?.fits.find((f) => f.id === series.fit?.best);
-  if (bestFit && lastN < maxN) series.projectedMsAtMaxN = Math.round(project(bestFit, maxN));
+  if (bestFit && lastN < maxN) {
+    // Growth is monotone: a projection can never be below a time already measured.
+    const measured = Math.max(
+      ...series.points.map((p) => p.cpuMs),
+      series.exceededAt ? 2 * cpuLimitMs : 0,
+    );
+    series.projectedMsAtMaxN = Math.round(Math.max(project(bestFit, maxN), measured));
+  }
   return series;
 }
 
@@ -215,7 +222,8 @@ function judgeSeries(
     sentence += ` At the maximum n = ${fmtN(maxN)} it used ${fmtMs(last.cpuMs)} CPU (limit ${fmtMs(sub.cpuLimitMs)}).`;
   }
   if (tooSlow) return { verdict: 'too-slow', summary: sentence };
-  if (ref?.fit && sub.fit.best !== 'flat') {
+  // Compare classes only when BOTH were measurable ("too fast" has no class to compare).
+  if (ref?.fit && sub.fit.best !== 'flat' && ref.fit.best !== 'flat') {
     const subLow = Math.min(...[sub.fit.best, ...sub.fit.ambiguousWith].map(rank));
     const refHigh = Math.max(...[ref.fit.best, ...ref.fit.ambiguousWith].map(rank));
     if (subLow > refHigh) {

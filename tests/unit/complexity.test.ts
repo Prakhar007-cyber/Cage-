@@ -54,6 +54,19 @@ describe('fitComplexity', () => {
     expect(fitComplexity(pts)!.best).toBe('flat');
   });
 
+  it('fits the signal region: JIT warm-up must not hide O(n²) (measured on Java)', () => {
+    // Real measurements of the Java all-pairs max-subarray preset (CPU ms per n).
+    const raw =
+      '12:31 24:28 49:27 98:28 195:30 391:33 781:52 1563:48 3125:54 6250:76 12500:108 25000:212 50000:616 100000:2281';
+    const pts = raw.split(' ').map((s) => {
+      const [n, t] = s.split(':').map(Number);
+      return { n: n!, cpuMs: t! };
+    });
+    const fit = fitComplexity(pts)!;
+    expect(fit.best).toBe('n2');
+    expect(fit.fittedFromN).toBe(12500);
+  });
+
   it('needs at least 3 points', () => {
     expect(
       fitComplexity([
@@ -78,6 +91,7 @@ describe('projection and labels', () => {
       ambiguousWith: ['n'],
       fits: [],
       localExponent: 1,
+      fittedFromN: null,
     });
     expect(label).toBe('O(n) – O(n log n)');
   });

@@ -155,6 +155,14 @@ O(n) vs O(n log n) often shows as a band: over one or two decades of n they real
 start-up makes an O(n) program look flat at small n. Fitting `c` explicitly fixes that. I still report
 the local slope ("×4.2 per doubling") because it's intuitive.
 
+**What about JIT languages (Java)?** Adding Java presets broke the classifier. An O(n²) loop read 27–54 ms
+over a 250× range of n (JVM start-up, then interpreted code getting JIT-compiled, so each step gets
+*cheaper* as n grows) before growing ×2, ×2.9, ×3.7 per doubling. Fitting every point called it O(n), and
+even "projected" less time at max n than it had already used. Now the fit uses only the *signal region*
+(points ≥ 4× the start-up floor, if there are at least 3), and a projection can never be below a measured
+time. The Java case is a unit test with the real numbers, and re-running the evaluation went from 10/12 to
+11/12 in band, still with 0 wrong.
+
 **How does shrinking work without breaking the input format?** I never edit input text. The generator
 takes `n maxv seed` and always prints a valid input, so I shrink the *parameters*, one dimension at a time
 like delta debugging: keep the failing value bound and try every smaller n with 30 seeds, then keep

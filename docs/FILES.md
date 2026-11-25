@@ -45,7 +45,7 @@ Read in this order if you are new: `src/sandbox/hardening.ts` → `images/superv
 | `queue/worker.ts` | `Worker` loop: claim → judge with heartbeat → finalize; infra errors are retried; graceful `stop()`. When no judging task waits, it runs one background analysis. | |
 | `queue/analyses.ts` | The analyses queue: `claimAnalysis()` (SKIP LOCKED + lease), `renewAnalysisLease()`, fenced `finishAnalysis()`, `failAnalysis()` (retry infra errors, fail user errors), `reapAnalyses()`. | |
 | `queue/analysisJob.ts` | What a worker does with a claimed analysis: heartbeat, build context, run the analyser, write through the fence. | |
-| `analysis/complexity.ts` | Feature F maths (pure): weighted least-squares fit of `t = c + b·f(n)` on relative error for log n … n³, ambiguity band, projection, size ladder. | Unit-tested in `tests/unit/complexity.test.ts`. |
+| `analysis/complexity.ts` | Feature F maths (pure): weighted least-squares fit of `t = c + b·f(n)` on relative error for log n … n³ over the signal region (≥ 4× the start-up floor; JIT warm-up otherwise hides growth), ambiguity band, projection, size ladder. | Unit-tested in `tests/unit/complexity.test.ts`. |
 | `analysis/runComplexity.ts` | Feature F: generator → inputs on a doubling ladder; submission and reference run 3× per size (median CPU); stops past the limit; fits, projects to max n, writes a plain-English verdict. | |
 | `analysis/search.ts` | Feature G search plan (pure): smallest-first (n, maxv) cases, two-step shrink plans (size, then value bound, 30 seeds each), "smaller failure" ordering. | Unit-tested in `tests/unit/search.test.ts`. |
 | `analysis/runCounterexample.ts` | Feature G: runs generator, reference and submission in three separate sandboxes, compares with the problem's checker, finds and shrinks the smallest failing input. | |
@@ -85,6 +85,7 @@ Read in this order if you are new: `src/sandbox/hardening.ts` → `images/superv
 | `tests/integration/analysisApi.test.ts` | Analyses API guards, dedupe, lease fencing after a reap, one full job through the worker path. |
 | `tests/fixtures/analysisSamples.ts` | Programs with known complexity / known bugs, shared by tests and the evaluation script. |
 | `tests/integration/languages.test.ts` | Java, Go, C#, Rust: AC/WA/TLE/MLE/RE/CE each, on real Docker with full hardening. |
+| `tests/integration/presets.test.ts` | Every "AC…" dashboard preset for the analyser demos (5 languages) is really Accepted on the seeded hidden tests. |
 | `tests/fixtures/languagePrograms.ts` | The per-verdict programs for those four languages (also used by `langBench.ts`). |
 | `tests/integration/dashboard.test.ts` | Dashboard served, proof parsed from docs, attack-name traversal rejected, one real attack contained. |
-| `dashboard/*` | Browser dashboard (vanilla ES modules, no build step): `main.js` tabs, `overview.js` metrics/feed, `run.js` submit + idempotency demo, `lab.js` attack lab + proof, `board.js` SSE leaderboard, `analysis.js` analysis panel + log-log chart, `presets.js` example programs, `lib.js` shared helpers (all user text escaped). |
+| `dashboard/*` | Browser dashboard (vanilla ES modules, no build step): `main.js` tabs, `overview.js` metrics/feed, `run.js` submit + idempotency demo, `lab.js` attack lab + proof, `board.js` SSE leaderboard, `analysis.js` analysis panel + log-log chart, `presets.js` example programs (+ `presets.d.ts` so tests import the exact shipped strings), `lib.js` shared helpers (all user text escaped). |
