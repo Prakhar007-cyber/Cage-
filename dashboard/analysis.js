@@ -19,7 +19,14 @@ export function analysisPanel(sub, problem) {
   if (sub.status !== 'done' || sub.verdict === 'CE') return '';
   const a = problem?.analysis;
   if (!a?.complexity) {
-    return '<p class="muted small analysis-none">This problem has no input generator, so it cannot be analysed beyond the verdict.</p>';
+    return `<div class="analysis-none callout">
+      <b>Beyond the verdict: complexity analyser &amp; counterexample finder</b>
+      <p class="small">They need a problem with an input generator and a reference solution. This one has none.
+      Try a demo problem: each has presets that are <b>Accepted</b> but too slow or subtly wrong.</p>
+      <div class="actions">
+        <button data-switch-problem="distinct" data-preset="O(n²)">Distinct values → complexity demo</button>
+        <button data-switch-problem="max-subarray" data-preset="Kadane from 0">Maximum subarray → counterexample demo</button>
+      </div></div>`;
   }
   const ce = a.counterexample
     ? ''

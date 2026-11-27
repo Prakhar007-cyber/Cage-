@@ -123,7 +123,31 @@ async function burst() {
     `Burst: ${ok}/${n} accepted${err ? ` · first rejection: ${err.reason.message}` : ''}`;
 }
 
+/** Callout buttons ("try a demo problem"): switch problem + preset and go to the editor. */
+function switchToDemo(btn) {
+  const p = problems.find((x) => x.slug === btn.dataset.switchProblem);
+  if (!p) return;
+  if ($('#detail').open) $('#detail').close();
+  location.hash = '#run';
+  $('#problem').value = String(p.id);
+  if (!['python', 'cpp', 'java', 'go', 'rust'].includes($('#lang').value))
+    $('#lang').value = 'python';
+  fillPresets();
+  const key = Object.keys(currentPresets()).find((k) => k.includes(btn.dataset.preset));
+  if (key) {
+    $('#preset').value = key;
+    $('#source').value = currentPresets()[key];
+  }
+  $('#run-result').innerHTML =
+    '<p class="muted">Demo problem selected. Press <b>Submit</b>: it will be <b>Accepted</b>. Then use the buttons that appear under the verdict.</p>';
+  $('#problem').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 export function initRun() {
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-switch-problem]');
+    if (btn) switchToDemo(btn);
+  });
   $('#lang').addEventListener('change', fillPresets);
   $('#problem').addEventListener('change', fillPresets);
   $('#preset').addEventListener('change', () => {
