@@ -18,6 +18,7 @@
       </div>
       <nav id="tabs">
         <a href="#live" class="active">Live system</a>
+        <a href="#problems">Problems</a>
         <a href="#run">Run code</a>
         <a href="#lab">Attack lab</a>
         <a href="#proof">Proof</a>
@@ -63,7 +64,48 @@
         </div>
       </section>
 
+      <section id="tab-problems" class="tab">
+        <div class="section-head">
+          <div>
+            <h2>Problem set <span id="pb-count" class="muted small"></span></h2>
+            <p class="muted">
+              Every problem has 6 generated tests whose expected outputs come from a TypeScript
+              solver, and an independently written Python editorial that is judged against them
+              (<code>npm run bank:verify</code>).
+            </p>
+          </div>
+          <div class="lab-actions">
+            <input id="pb-search" placeholder="Search title or tag…" aria-label="Search problems" />
+            <select id="pb-diff" aria-label="Difficulty">
+              <option value="">All difficulties</option>
+              <option>easy</option>
+              <option>medium</option>
+              <option>hard</option>
+            </select>
+            <select id="pb-tag" aria-label="Tag"></select>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="table-wrap">
+            <table class="feed problems">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Problem</th>
+                  <th>Difficulty</th>
+                  <th>Tags</th>
+                  <th>Limits</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="pb-list"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <section id="tab-run" class="tab">
+        <div id="statement" class="panel statement"></div>
         <div class="run-grid">
           <div class="panel">
             <div class="form-row">

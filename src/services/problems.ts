@@ -33,6 +33,13 @@ export const problemInput = z.object({
   generator: program.extend({ maxN: z.number().int().min(16).max(10_000_000) }).optional(),
   /** Trusted correct solution, used by the counterexample finder and as a complexity baseline. */
   reference: program.optional(),
+  difficulty: z.enum(['easy', 'medium', 'hard']).optional(),
+  tags: z
+    .array(z.string().regex(/^[a-z0-9-]{1,32}$/))
+    .max(10)
+    .optional(),
+  /** Public sample solution, shown on request (refused while the problem is in a running contest). */
+  editorial: program.optional(),
 });
 export type ProblemInput = z.infer<typeof problemInput>;
 
@@ -47,6 +54,9 @@ interface ProblemRow {
   checker: ProblemInput['checker'];
   generator: ProblemInput['generator'] | null;
   reference: ProblemInput['reference'] | null;
+  difficulty: ProblemInput['difficulty'] | null;
+  tags: string[];
+  editorial: ProblemInput['editorial'] | null;
   created_at: Date;
 }
 
@@ -59,6 +69,9 @@ const toApi = (r: ProblemRow) => ({
   memoryLimitMb: r.memory_limit_mb,
   outputLimitKb: r.output_limit_kb,
   checkerMode: r.checker.mode,
+  difficulty: r.difficulty ?? null,
+  tags: r.tags ?? [],
+  hasEditorial: r.editorial != null,
   // Generator and reference are problem-setter secrets: only report whether they exist.
   analysis: {
     complexity: r.generator != null,
@@ -82,8 +95,8 @@ export async function createProblem(p: ProblemInput) {
   return tx(async (c) => {
     const r = await c.query<ProblemRow>(
       `INSERT INTO problems (slug, title, statement, time_limit_ms, memory_limit_mb, output_limit_kb,
-                             checker, generator, reference)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+                             checker, generator, reference, difficulty, tags, editorial)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
       [
         p.slug,
         p.title,
@@ -94,6 +107,9 @@ export async function createProblem(p: ProblemInput) {
         p.checker,
         p.generator ?? null,
         p.reference ?? null,
+        p.difficulty ?? null,
+        p.tags ?? [],
+        p.editorial ?? null,
       ],
     );
     const row = r.rows[0]!;
@@ -106,7 +122,8 @@ export async function updateProblem(id: number, p: ProblemInput) {
   return tx(async (c) => {
     const r = await c.query<ProblemRow>(
       `UPDATE problems SET slug=$2, title=$3, statement=$4, time_limit_ms=$5, memory_limit_mb=$6,
-              output_limit_kb=$7, checker=$8, generator=$9, reference=$10 WHERE id=$1 RETURNING *`,
+              output_limit_kb=$7, checker=$8, generator=$9, reference=$10, difficulty=$11,
+              tags=$12, editorial=$13 WHERE id=$1 RETURNING *`,
       [
         id,
         p.slug,
@@ -118,6 +135,9 @@ export async function updateProblem(id: number, p: ProblemInput) {
         p.checker,
         p.generator ?? null,
         p.reference ?? null,
+        p.difficulty ?? null,
+        p.tags ?? [],
+        p.editorial ?? null,
       ],
     );
     const row = r.rows[0];
@@ -176,4 +196,22 @@ export async function loadAnalysisPrograms(id: number) {
   );
   const row = r.rows[0];
   return row ? { generator: row.generator ?? null, reference: row.reference ?? null } : null;
+}
+
+/**
+ * The public editorial of a problem. 'contest' when the problem belongs to a running contest:
+ * an editorial during a contest would simply hand out the answer.
+ */
+export async function getEditorial(id: number) {
+  const r = await pool.query<{ editorial: ProblemInput['editorial'] | null; in_contest: boolean }>(
+    `SELECT p.editorial,
+            EXISTS (SELECT 1 FROM contest_problems cp JOIN contests c ON c.id = cp.contest_id
+                     WHERE cp.problem_id = p.id AND c.starts_at <= now() AND c.ends_at > now())
+              AS in_contest
+       FROM problems p WHERE p.id = $1`,
+    [id],
+  );
+  const row = r.rows[0];
+  if (!row?.editorial) return null;
+  return row.in_contest ? 'contest' : row.editorial;
 }

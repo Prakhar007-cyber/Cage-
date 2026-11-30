@@ -21,6 +21,7 @@
     "test:all": "vitest run",
     "bench": "tsx scripts/bench.ts",
     "bench:languages": "tsx scripts/langBench.ts",
+    "bank:verify": "tsx scripts/bankVerify.ts",
     "eval:analysis": "tsx scripts/analysisEval.ts",
     "chaos": "tsx scripts/chaos.ts",
     "typecheck": "tsc --noEmit",

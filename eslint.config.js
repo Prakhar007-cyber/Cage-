@@ -15,5 +15,8 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  // The problem bank's solvers are deliberately compact one-liners that use comma sequences,
+  // e.g. `(c++), (m = x)`; everything there is verified by npm run bank:verify instead.
+  { files: ['src/bank/**/*.ts'], rules: { '@typescript-eslint/no-unused-expressions': 'off' } },
   { ignores: ['node_modules', 'attacks', 'reference', 'images'] },
 );

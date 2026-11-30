@@ -1,7 +1,7 @@
 /**
  * cli/index.ts — the `cage` command-line tool.
  *
- *   cage migrate | seed
+ *   cage migrate | seed | bank         (bank = load the 200-problem bank)
  *   cage submit <problemId> <file> [--lang cpp|python|javascript] [--user u] [--contest id]
  *   cage status <submissionId>         cage explain <submissionId>
  *   cage attack [--only name]          cage ablate [--only setting]
@@ -43,6 +43,12 @@ async function main(): Promise<number> {
       await migrate();
       const { seed } = await import('./seed');
       await seed();
+      return 0;
+    }
+    case 'bank': {
+      await migrate();
+      const { loadBank } = await import('./bank');
+      await loadBank();
       return 0;
     }
     case 'submit': {

@@ -118,3 +118,8 @@ export async function follow(id, onUpdate) {
     await new Promise((r) => setTimeout(r, 400));
   }
 }
+
+/** Demo problems from `cage seed`; everything else listed must come from the bank (has a difficulty). */
+const DEMO = ['sum', 'average', 'spin', 'distinct', 'max-subarray'];
+/** Hides fixtures that integration tests create in a shared dev database. */
+export const isListed = (p) => Boolean(p.difficulty) || DEMO.includes(p.slug);

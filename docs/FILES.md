@@ -9,6 +9,7 @@ Read in this order if you are new: `src/sandbox/hardening.ts` → `images/superv
 |---|---|---|
 | `docker-compose.yml` | Starts Postgres 16 on `127.0.0.1:55432`. Postgres is both the database and the queue. | Used by everything through `DATABASE_URL`. |
 | `migrations/001_init.sql` | The whole schema: problems, testcases, contests, submissions, per-test results, tasks (queue), calibration, counters. | `submissions.verdict_writes` lets tests prove "exactly once". `tasks.attempts` is the fencing token. |
+| `migrations/003_problem_bank.sql` | Adds `difficulty`, `tags` (GIN-indexed) and a public `editorial` to problems. | Editorials are refused during a running contest. |
 | `migrations/002_analysis.sql` | Adds per-problem `generator` and `reference` (JSONB, hidden) and the `analyses` queue table (same lease + fencing columns as `tasks`, unique per submission and kind). | Documents the generator contract: stdin `n maxv seed` → one valid input. |
 | `seccomp/cage.json` | Generated seccomp allowlist: ~250 allowed syscalls, default EPERM, 41 dangerous syscalls kill the process with SIGSYS (7 mount-API calls return EPERM instead, see SECURITY.md), `clone` filtered so it cannot create namespaces. | Passed by `hardening.ts` as `--security-opt seccomp=...`. |
 | `scripts/genSeccomp.mjs` | Regenerates `seccomp/cage.json` from readable lists (allow / kill). | Run manually when changing the policy. |
@@ -65,6 +66,9 @@ Read in this order if you are new: `src/sandbox/hardening.ts` → `images/superv
 | `security/ablation.ts` | Feature A: internal network + listener setup, baseline + one-flag-weakened runs, `diffAgainstBaseline()`, writes `docs/ablation-results.md`. | `cage ablate`. |
 | `cli/index.ts` | The `cage` CLI dispatcher. | `bin/cage.mjs` registers tsx and imports it. |
 | `cli/seed.ts` | Demo problems and a running contest. | `cage seed`. |
+| `bank/index.ts` | Problem-bank format (`BankProblem`: statement, generator, TS solver, Python editorial), seeded PRNG, helpers, `toProblemInput()` (6 tests, example appended). | |
+| `bank/{math,arrays,arrays2,strings,strings2,graphs,dp,misc}.ts` | The 200 problems, 25 per file; `graphUtil.ts` holds graph/grid generators and shared algorithms. | `bank/all.ts` lists them. |
+| `cli/bank.ts` | `cage bank`: validates each bank problem like `POST /problems` and upserts it by slug. | |
 | `cli/seedAnalysis.ts` | Two analyser demo problems (`distinct`, `max-subarray`) with a shared generator, reference solutions and realistically weak hidden tests. | |
 | `cli/stability.ts` | Feature B: `calibrate()` and `stability()`. | |
 
@@ -76,6 +80,7 @@ Read in this order if you are new: `src/sandbox/hardening.ts` → `images/superv
 | `scripts/bench.ts` | Cold vs warm start, compile time, throughput with 1/2/4 workers, attack-suite time → `docs/benchmarks.md`. |
 | `scripts/analysisEval.ts` | Runs both analysers on samples with known answers → `docs/analysis-results.md`. |
 | `scripts/langBench.ts` | Per-language compile CPU, start-up CPU, memory, judge time and image size for A+B → `docs/languages.md`. |
+| `scripts/bankVerify.ts` | Judges every Python editorial in the sandbox against the TS solver outputs → `docs/problem-bank.md`. |
 | `scripts/chaos.ts` | Kills worker processes and containers at random under load; asserts terminal-exactly-once and correct verdicts. |
 | `tests/unit/*` | Flag builder, verdict priority, checkers, timing, scoring, explainer, attack classification, CPU charging, complexity fitting, counterexample search plan, janitor orphan rule. |
 | `tests/integration/judge.test.ts` | AC/WA/TLE/MLE/RE/CE/OLE for C++, Python, JavaScript + custom checker on real Docker. |
@@ -87,5 +92,6 @@ Read in this order if you are new: `src/sandbox/hardening.ts` → `images/superv
 | `tests/integration/languages.test.ts` | Java, Go, C#, Rust: AC/WA/TLE/MLE/RE/CE each, on real Docker with full hardening. |
 | `tests/integration/presets.test.ts` | Every "AC…" dashboard preset for the analyser demos (5 languages) is really Accepted on the seeded hidden tests. |
 | `tests/fixtures/languagePrograms.ts` | The per-verdict programs for those four languages (also used by `langBench.ts`). |
+| `tests/unit/bank.test.ts` | 200 problems, unique slugs, every problem passes API validation, deterministic tests, examples present. |
 | `tests/integration/dashboard.test.ts` | Dashboard served, proof parsed from docs, attack-name traversal rejected, one real attack contained. |
-| `dashboard/*` | Browser dashboard (vanilla ES modules, no build step): `main.js` tabs, `overview.js` metrics/feed, `run.js` submit + idempotency demo, `lab.js` attack lab + proof, `board.js` SSE leaderboard, `analysis.js` analysis panel + log-log chart, `presets.js` example programs (+ `presets.d.ts` so tests import the exact shipped strings), `lib.js` shared helpers (all user text escaped). |
+| `dashboard/*` | Browser dashboard (vanilla ES modules, no build step): `main.js` tabs, `overview.js` metrics/feed, `run.js` submit + idempotency demo, `lab.js` attack lab + proof, `board.js` SSE leaderboard, `analysis.js` analysis panel + log-log chart, `problems.js` Problems tab, `presets.js`/`presets-more.js` example programs (+ `presets.d.ts` so tests import the exact shipped strings), `lib.js` shared helpers (all user text escaped). |

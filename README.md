@@ -26,7 +26,8 @@ input that breaks an accepted-but-wrong one.
 | Complexity analyser | 12 programs of known complexity: true class inside the reported band **11/12**, **0 wrong**, 1 honestly declined as "too fast to measure" ([details](docs/analysis-results.md)) |
 | Counterexample finder | 8 programs: **6/6 bugs found, 0 false alarms** on 2 correct ones; smallest possible input reached 5/6 times, in 3–26 s |
 | Languages | 7, each verified for AC/WA/TLE/MLE/RE/CE under full hardening; per-language compile CPU, start-up CPU and memory measured ([table](docs/languages.md)) |
-| Tests | 77 unit + 89 integration tests (real Postgres + Docker) |
+| Problem bank | **200 problems** (114 easy, 71 medium, 15 hard; 40+ topics). Expected outputs from a TypeScript solver; an independently written Python editorial for every problem is **Accepted against them: 200/200** ([report](docs/problem-bank.md)) |
+| Tests | 82 unit + 90 integration tests (real Postgres + Docker) |
 
 ## Web dashboard
 
@@ -36,6 +37,8 @@ API plus three small read-only helpers in `src/api/dashboard.ts`, and has five t
 - **Live system**: shows health and queue depth, in-flight work, dead-letters, p50/p99 queue wait and judge time, reaper requeues,
   fenced (rejected) zombie writes, janitor kills, warm-pool hits, the verdict mix, and a recent-submissions
   feed. Click a row to see the plain-English explanation.
+- **Problems**: the 200-problem bank plus the demo problems. Search, filter by difficulty and tag, then click
+  **Solve** to open the statement in Run code, where **Load editorial** fills in a Python solution.
 - **Run code**: an editor with presets for every verdict in three languages. It submits with an Idempotency-Key and shows
   per-test CPU and memory against the limits. "Retry same key" demonstrates idempotency (HTTP 200, same id), and
   "Burst ×8" fills the queue.
@@ -71,6 +74,7 @@ curl -X POST localhost:4100/submissions/42/analyses -H 'content-type: applicatio
 # -> 202 {"id":7,"created":true}
 curl localhost:4100/analyses/7            # state, result (points, fits, projection, summary)
 npm run eval:analysis                     # accuracy on known-answer samples -> docs/analysis-results.md
+npm run bank:verify                       # judge all 200 editorials against the solver outputs -> docs/problem-bank.md
 ```
 
 ## Architecture
@@ -107,6 +111,7 @@ docker compose up -d          # Postgres on 127.0.0.1:55432
 npm install
 npm run images                # builds the 7 language images (~3.7 GB, first build takes several minutes)
 npx cage migrate && npx cage seed
+npx cage bank                 # loads the 200-problem bank (idempotent)
 npm run dev                   # API + dashboard on http://localhost:4100 + 2 workers + reaper + janitor + warm pool
 ```
 
@@ -148,7 +153,7 @@ curl localhost:4100/metrics               # queue depth, in-flight, verdicts, wa
 
 Errors always look like `{"error":{"code":"validation_error","message":"...","details":[...]}}`.
 
-Endpoints: `POST/GET /problems`, `POST/GET /submissions/:id/analyses`, `GET /analyses/:id`, `GET/PUT/DELETE /problems/:id`, `POST/GET /submissions`,
+Endpoints: `POST/GET /problems`, `GET /problems/:id/editorial`, `GET /languages`, `POST/GET /submissions/:id/analyses`, `GET /analyses/:id`, `GET/PUT/DELETE /problems/:id`, `POST/GET /submissions`,
 `GET /submissions/:id`, `POST/GET /contests`, `GET/PUT/DELETE /contests/:id`,
 `GET /contests/:id/leaderboard`, `GET /contests/:id/leaderboard/stream`, `GET /health`, `GET /metrics`.
 
@@ -193,4 +198,4 @@ Decisions taken where the spec was ambiguous (simplest option chosen):
 
 [SECURITY.md](docs/SECURITY.md) · [FILES.md](docs/FILES.md) · [ORIGINALITY.md](docs/ORIGINALITY.md) ·
 [INTERVIEW.md](docs/INTERVIEW.md) · [RESUME.md](docs/RESUME.md) · [benchmarks.md](docs/benchmarks.md) ·
-[ablation-results.md](docs/ablation-results.md) · [analysis-results.md](docs/analysis-results.md) · [languages.md](docs/languages.md)
+[ablation-results.md](docs/ablation-results.md) · [analysis-results.md](docs/analysis-results.md) · [languages.md](docs/languages.md) · [problem-bank.md](docs/problem-bank.md)

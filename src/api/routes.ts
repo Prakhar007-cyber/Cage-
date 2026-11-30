@@ -62,6 +62,18 @@ export function routes(hub: LeaderboardHub): Router {
     if (!p) throw notFound('problem');
     res.json(p);
   });
+  r.get('/problems/:id/editorial', async (req, res) => {
+    const e = await problems.getEditorial(parse(idParam, req.params.id));
+    if (!e) throw notFound('editorial');
+    if (e === 'contest') {
+      throw new AppError(
+        403,
+        'contest_running',
+        'editorials are hidden while the problem is in a running contest',
+      );
+    }
+    res.json(e);
+  });
   r.put('/problems/:id', async (req, res) => {
     const p = await problems.updateProblem(
       parse(idParam, req.params.id),

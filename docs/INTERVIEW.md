@@ -200,8 +200,28 @@ something real:
 - **Rust:** my TLE test program finished in 2 ms. LLVM had proved the loop's result and deleted the loop.
   `std::hint::black_box` keeps it.
 
+## The 200-problem bank
+
+**"Did you just generate 200 problems?"** I wrote 200 compact definitions: statement, a seeded input generator,
+a TypeScript solver and a separately written Python solution. The tests are generated (6 per problem,
+deterministic per slug). The expected outputs come from the TypeScript solver, and `npm run bank:verify` judges
+every Python solution against them in the sandbox: **200/200 Accepted**, so two independent implementations agree
+on every test. Where it was cheap I made the second implementation use a *different algorithm* (Kruskal vs Prim,
+Tarjan vs brute-force removal, Lagrange's theorem vs DP, DP vs the pentagonal theorem) so a shared mistake is unlikely.
+
+**What did verification catch?** A precision bug (`p^(e+1)` overflowing doubles for a prime near 10^9),
+a quadratic TypeScript connected-components solver (~3·10^9 operations), a Python editorial that was accidentally
+O(n²) on 10^5 characters, two problems whose largest output exceeded the 1 MB output limit, and a Dijkstra test
+over the API's 4 MB input limit. That last one was inserted anyway because the loader skipped validation, so now
+the loader runs the same Zod schema as `POST /problems`.
+
+**Editorials during contests?** `GET /problems/:id/editorial` returns 403 while the problem is in a running
+contest. Same reasoning as refusing counterexample search during contests.
+
 ## 5-minute live demo (dashboard at http://localhost:4100/)
 
+0. **Problems**: "200 problems, every one with a verified editorial." Filter by *hard*, open one, load the
+   editorial, submit: Accepted.
 1. **Live system**: everything is green and the queue is empty. Point out the "Fenced writes" and "Reaper requeues"
    tiles: these are the crash-safety mechanisms, counted for real.
 2. **Run code**: submit the AC preset, then the TLE and MLE presets. Open the per-test bars and the explanation.

@@ -20,3 +20,6 @@
   classified within band, 0 wrong**. A **counterexample finder** stress-tests against a reference and shrinks
   to the smallest failing input: **6/6 bugs found, 0 false alarms**, e.g. Kadane's bug reduced to `n = 1, [-1]`
   in 3 s. *[docs/analysis-results.md]*
+- Authored a **200-problem bank** (math, arrays, strings, graphs, DP; easy to hard) with deterministic generated
+  tests and **two independent reference implementations per problem**: TypeScript solvers produce expected outputs
+  and Python editorials are judged against them in the sandbox, **200/200 agreeing**. *[docs/problem-bank.md]*
